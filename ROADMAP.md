@@ -456,6 +456,13 @@ Exporter une vidéo MP4 avec les annotations incrustées (calques dessinés fram
 
 ## ⏳ Phase 10 — Sauvegarde cloud (Google Drive) — BACKLOG
 
+> **⏸ EN ATTENTE — branche `feature/google-sso`** (mise de côté le 28/11/2026, à reprendre après les autres phases prévues).
+> - Étape 1 faite sur la branche (commit b0ef6fa) : sauvegarde à sens unique vers un dossier au choix, hors vidéos
+>   (`electron/backup.ts`, onglet Paramètres › Sauvegarde, 7 tests).
+> - Étape 2 à faire : connexion Google (OAuth bureau + PKCE, scope `drive.file`) + envoi via l'API Drive.
+>   Prérequis : projet Google Cloud + Client ID « Application de bureau ».
+> - Pour reprendre : `git checkout feature/google-sso && git rebase dev`.
+
 ### Objectif
 Synchroniser les sessions (vidéos, captures, calques, rapports PDF) avec Google Drive pour permettre l'accès multi-appareil et la sauvegarde hors-site.
 
