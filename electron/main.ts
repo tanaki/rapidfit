@@ -640,6 +640,26 @@ ipcMain.handle('sessions:save-report', async (_e, { sessionFolderPath, data }: {
   await fs.writeFile(path.join(sessionFolderPath, 'report.json'), JSON.stringify(data, null, 2), 'utf-8');
 });
 
+// Copie du PDF exporté dans <session>/reports/ — sans jamais écraser une version.
+ipcMain.handle('sessions:save-report-pdf', async (_e, {
+  sessionFolderPath, filename, buffer,
+}: { sessionFolderPath: string; filename: string; buffer: Uint8Array }) => {
+  const dir = path.join(sessionFolderPath, 'reports');
+  await ensureDir(dir);
+  const safe = path.basename(filename).replace(/[^\w.\-À-ÿ]+/g, '_');
+  const ext  = path.extname(safe) || '.pdf';
+  const base = safe.slice(0, safe.length - ext.length);
+  let dest = path.join(dir, `${base}${ext}`);
+  try {
+    await fs.access(dest);
+    const t = new Date();
+    const hhmmss = [t.getHours(), t.getMinutes(), t.getSeconds()].map(n => String(n).padStart(2, '0')).join('');
+    dest = path.join(dir, `${base}_${hhmmss}${ext}`);
+  } catch { /* n'existe pas encore → nom d'origine */ }
+  await fs.writeFile(dest, Buffer.from(buffer));
+  return dest;
+});
+
 ipcMain.handle('sessions:load-report', async (_e, sessionFolderPath: string) => {
   return readJson(path.join(sessionFolderPath, 'report.json'), null);
 });

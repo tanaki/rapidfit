@@ -196,7 +196,9 @@
     "s6_cote_3": "Drop",
     "s6_cote_4": "Longueur",
     "s6_cote_5": "Angle",
-    "s7_title": "Captures"
+    "s7_title": "Captures",
+    "savedToSession": "Copie enregistrée dans le dossier de la session (reports/{{name}})",
+    "saveToSessionFailed": "Le PDF n'a pas pu être enregistré dans le dossier de la session"
   },
   "session": {
     "newSession": "+ Nouvelle session",

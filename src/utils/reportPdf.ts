@@ -52,15 +52,51 @@ async function loadImageDataUrl(url: string): Promise<{ dataUrl: string; w: numb
   }
 }
 
+/**
+ * Ré-encode une image pour le PDF : redimensionnée à `maxW` px de large et
+ * compressée en JPEG (fond blanc sous la transparence). Une capture native
+ * 1920×1080 en PNG pèse plusieurs Mo ; en JPEG 1400 px ≈ 150–250 Ko, sans perte
+ * visible à la taille d'impression A4.
+ */
+async function compressForPdf(
+  src: string, maxW: number, quality: number,
+): Promise<{ dataUrl: string; w: number; h: number }> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onload = () => resolve(i);
+    i.onerror = reject;
+    i.src = src;
+  });
+  const scale = Math.min(1, maxW / img.naturalWidth);
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { dataUrl: src, w: img.naturalWidth, h: img.naturalHeight };
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  return { dataUrl: canvas.toDataURL('image/jpeg', quality), w, h };
+}
+
+/** Largeur max (px) des captures et du schéma vélo dans le PDF. */
+const PDF_CAPTURE_MAX_W = 1400;
+const PDF_DIAGRAM_MAX_W = 1600;
+const PDF_JPEG_QUALITY  = 0.82;
+
+export interface GeneratedPdf { blob: Blob; filename: string; }
+
 export async function generatePDF(
   data: ReportData,
   captures: Capture[],
   client: Client | null,
   session: Session | null,
   company: CompanySettings,
-): Promise<void> {
+): Promise<GeneratedPdf> {
   const { default: jsPDF } = await import('jspdf');
-  const doc    = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc    = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const pageW  = doc.internal.pageSize.getWidth();
   const pageH  = doc.internal.pageSize.getHeight();
   const margin = 16;
@@ -70,7 +106,10 @@ export async function generatePDF(
   const dateStr    = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
   const companyLine = [company.name, company.subtitle].filter(Boolean).join(' — ');
 
-  const bikeImgDataUrl = await loadImageDataUrl(await getAppAssetUrl('bike-diagram.png'));
+  const bikeRaw = await loadImageDataUrl(await getAppAssetUrl('bike-diagram.png'));
+  const bikeImgDataUrl = bikeRaw
+    ? await compressForPdf(bikeRaw.dataUrl, PDF_DIAGRAM_MAX_W, 0.88).catch(() => null)
+    : null;
 
   const HDR_H  = 26;
   const LOGO_H = 18;
@@ -93,7 +132,7 @@ export async function generatePDF(
     if (company.logoDataUrl && logoRenderW > 0) {
       try {
         const logoY = (HDR_H - LOGO_H) / 2;
-        doc.addImage(company.logoDataUrl, 'PNG', margin, logoY, logoRenderW, LOGO_H);
+        doc.addImage(company.logoDataUrl, 'PNG', margin, logoY, logoRenderW, LOGO_H, 'company-logo', 'FAST');
       } catch { /* skip */ }
     }
 
@@ -259,7 +298,7 @@ export async function generatePDF(
     const imgW = pageW - margin * 2;
     const imgH = imgW * (bikeImgDataUrl.h / bikeImgDataUrl.w);
     needSpace(imgH + 6);
-    try { doc.addImage(bikeImgDataUrl.dataUrl, 'PNG', margin, y, imgW, imgH); } catch { /* skip */ }
+    try { doc.addImage(bikeImgDataUrl.dataUrl, 'JPEG', margin, y, imgW, imgH, 'bike-diagram', 'FAST'); } catch { /* skip */ }
     y += imgH + 6;
   }
 
@@ -354,8 +393,9 @@ export async function generatePDF(
       for (const cap of caps) {
         if (cy + capImgH > pageH - margin) break;
         try {
-          const dataUrl = await toDataUrl(cap.url);
-          doc.addImage(dataUrl, 'PNG', x, cy, capColW, capImgH);
+          const raw = await toDataUrl(cap.url);
+          const { dataUrl } = await compressForPdf(raw, PDF_CAPTURE_MAX_W, PDF_JPEG_QUALITY);
+          doc.addImage(dataUrl, 'JPEG', x, cy, capColW, capImgH, `cap-${cap.id}`, 'FAST');
           if (cap.paneLabel) {
             doc.setFillColor(79, 70, 229);
             doc.roundedRect(x + 2, cy + 2, 8, 5, 1, 1, 'F');
@@ -392,5 +432,26 @@ export async function generatePDF(
   const slug    = [client?.nom, client?.prenom].filter(Boolean).join('_') || 'session';
   const discSlug = session?.discipline?.toUpperCase() || '';
   const prefix  = i18n.language === 'fr' ? 'Compte_rendu' : 'Report';
-  doc.save(`${prefix}_${slug}${discSlug ? '_' + discSlug : ''}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  const filename = `${prefix}_${slug}${discSlug ? '_' + discSlug : ''}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const blob = doc.output('blob');
+  doc.save(filename);
+  return { blob, filename };
+}
+
+/**
+ * Enregistre une copie du PDF dans `<session>/reports/` (Electron uniquement).
+ * Si un fichier du même nom existe déjà, un suffixe horodaté est ajouté côté
+ * main process pour ne jamais écraser une version précédente.
+ * Retourne le chemin écrit, ou null hors Electron / en cas d'erreur.
+ */
+export async function savePdfToSession(pdf: GeneratedPdf, sessionFolderPath: string): Promise<string | null> {
+  const api = getElectronAPI();
+  if (!api?.sessionsSaveReportPdf) return null;
+  try {
+    const buffer = new Uint8Array(await pdf.blob.arrayBuffer());
+    return await api.sessionsSaveReportPdf({ sessionFolderPath, filename: pdf.filename, buffer }) as string;
+  } catch (e) {
+    console.error('[report] save to session failed', e);
+    return null;
+  }
 }

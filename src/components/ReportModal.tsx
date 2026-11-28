@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import type { Capture, Client, Session, ReportData, CompanySettings } from '../types';
 import { DEFAULT_REPORT } from '../types';
-import { generatePDF } from '../utils/reportPdf';
+import { generatePDF, savePdfToSession } from '../utils/reportPdf';
 import { formatDateFR } from '../utils/formatDate';
 import { Accordion, RadioGroup, CaptureSlot, SvgDiagram } from './report/ReportWidgets';
 
@@ -132,10 +132,30 @@ export function ReportModal({ captures, client, session, company, initialData, o
   const handleClose = useCallback(() => { void doSave(); onClose(); }, [doSave, onClose]);
   useEscapeKey(handleClose);
 
+  // Retour visuel après export : copie enregistrée dans <session>/reports/
+  const [exportNotice, setExportNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (!exportNotice) return;
+    const id = setTimeout(() => setExportNotice(null), 6000);
+    return () => clearTimeout(id);
+  }, [exportNotice]);
+
   const handleExport = async () => {
     setExporting(true);
+    setExportNotice(null);
     void doSave();
-    try { await generatePDF(data, captures, client, session, company); }
+    try {
+      const pdf = await generatePDF(data, captures, client, session, company);
+      if (session?.folderPath) {
+        const dest = await savePdfToSession(pdf, session.folderPath);
+        if (dest) {
+          const name = dest.split(/[\\/]/).pop() ?? pdf.filename;
+          setExportNotice({ ok: true, text: t('report.savedToSession', { name }) });
+        } else if ((window as unknown as { electronAPI?: unknown }).electronAPI) {
+          setExportNotice({ ok: false, text: t('report.saveToSessionFailed') });
+        }
+      }
+    }
     finally { setExporting(false); }
   };
 
@@ -448,6 +468,12 @@ export function ReportModal({ captures, client, session, company, initialData, o
             className="px-4 py-2 text-sm text-slate-300 hover:text-white bg-[#22223b] hover:bg-[#2d2d48] rounded-lg transition-colors">
             {t('report.cancel')}
           </button>
+          {exportNotice && (
+            <span className={`text-xs truncate mx-3 ${exportNotice.ok ? 'text-green-400' : 'text-amber-400'}`}
+              title={exportNotice.text}>
+              {exportNotice.ok ? '✓ ' : '⚠ '}{exportNotice.text}
+            </span>
+          )}
           <button onClick={handleExport} disabled={exporting}
             className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-lg transition-colors">
             {exporting
