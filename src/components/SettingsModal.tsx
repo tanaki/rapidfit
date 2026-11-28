@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import type { VideoConfig, CompanySettings } from '../types';
 import { RESOLUTIONS, FRAMERATES } from '../types';
+import { BackupSettings } from './BackupSettings';
 
 interface Props {
   config: VideoConfig;
@@ -13,7 +14,7 @@ interface Props {
   onCompany: (s: CompanySettings) => void;
 }
 
-type Tab = 'video' | 'company' | 'interface';
+type Tab = 'video' | 'company' | 'backup' | 'interface';
 
 export function SettingsModal({ config, onChange, onClose, devices, company, onCompany }: Props) {
   const { t, i18n } = useTranslation();
@@ -58,6 +59,7 @@ export function SettingsModal({ config, onChange, onClose, devices, company, onC
   const tabs: { id: Tab; label: string }[] = [
     { id: 'video',     label: t('settings.tabVideo') },
     { id: 'company',   label: t('settings.tabCompany') },
+    { id: 'backup',    label: t('settings.tabBackup') },
     { id: 'interface', label: t('settings.tabInterface') },
   ];
 
@@ -191,6 +193,9 @@ export function SettingsModal({ config, onChange, onClose, devices, company, onC
               <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
             </div>
           </>}
+
+          {/* ── Onglet Sauvegarde ── */}
+          {tab === 'backup' && <BackupSettings />}
 
           {/* ── Onglet Interface ── */}
           {tab === 'interface' && <>

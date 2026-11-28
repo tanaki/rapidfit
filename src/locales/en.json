@@ -99,7 +99,8 @@
     "companyPhone": "Phone",
     "companyLogo": "Logo",
     "companyLogoEmpty": "No logo",
-    "companyLogoPick": "Choose…"
+    "companyLogoPick": "Choose…",
+    "tabBackup": "Backup"
   },
   "report": {
     "title": "📋 Report",
@@ -717,5 +718,21 @@
   "skeleton": {
     "noPose": "No pose detected in this frame",
     "poseError": "Pose detection unavailable (video required / try again)"
+  },
+  "backup": {
+    "intro": "Automatically copies your clients, sessions, PDF reports and captures to a folder of your choice (external drive, NAS, Google Drive or Dropbox folder). Videos are not copied. One-way backup: nothing is ever deleted from the backup folder.",
+    "folder": "Backup folder",
+    "noFolder": "No folder selected",
+    "choose": "Choose…",
+    "change": "Change…",
+    "driveHint": "Tip: with Google Drive for desktop, pick a folder inside “My Drive” for an online backup.",
+    "auto": "Automatic backup (after every change)",
+    "runNow": "Back up now",
+    "running": "Backing up…",
+    "open": "Open folder",
+    "lastOk": "Last backup: {{date}} — {{copied}} file(s) copied, {{unchanged}} unchanged",
+    "lastErrors": "Last backup: {{date}} — {{n}} error(s)",
+    "nested": "This folder is inside the RapidFit folder: please choose another location.",
+    "desktopOnly": "Backup is available in the RapidFit desktop app (Mac / Windows)."
   }
 }

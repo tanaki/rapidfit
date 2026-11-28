@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, nativeImage, session, systemPreferences, globalShortcut } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, nativeImage, session, systemPreferences, globalShortcut, dialog } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import log from 'electron-log';
 
@@ -10,6 +10,7 @@ import https from 'https';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import type { Client, Session } from '../src/types/index.js';
+import { runBackup, isNested, type BackupResult } from './backup.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -103,6 +104,105 @@ async function readJson<T>(filePath: string, fallback: T): Promise<T> {
   }
 }
 
+// ── Sauvegarde (sens unique, hors vidéos) ─────────────────────────────────────
+// Copie Documents/RapidFit vers un dossier choisi (disque, NAS, dossier Google
+// Drive / Dropbox…). Déclenchée automatiquement quelques secondes après chaque
+// écriture (debounce), au démarrage, ou à la demande depuis les Paramètres.
+
+interface BackupSettings { enabled: boolean; folder: string | null; last?: BackupResult | null; }
+const backupSettingsFile = () => path.join(app.getPath('userData'), 'backup-settings.json');
+const BACKUP_DEBOUNCE_MS = 15_000;
+
+let backupTimer: ReturnType<typeof setTimeout> | null = null;
+let backupRunning: Promise<BackupResult | null> | null = null;
+let backupPending = false;
+
+async function loadBackupSettings(): Promise<BackupSettings> {
+  return readJson<BackupSettings>(backupSettingsFile(), { enabled: false, folder: null, last: null });
+}
+async function saveBackupSettings(s: BackupSettings) {
+  await fs.writeFile(backupSettingsFile(), JSON.stringify(s, null, 2), 'utf-8');
+}
+
+function notifyBackup(payload: { running: boolean; last?: BackupResult | null }) {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('backup:status', payload);
+}
+
+async function doBackup(): Promise<BackupResult | null> {
+  if (backupRunning) { backupPending = true; return backupRunning; }
+  backupRunning = (async () => {
+    const settings = await loadBackupSettings();
+    if (!settings.folder) return null;
+    notifyBackup({ running: true, last: settings.last });
+    await ensureDir(rapidfitDir());
+    const result = await runBackup(rapidfitDir(), settings.folder);
+    log.info(`[backup] ${result.ok ? 'ok' : 'erreurs'} — ${result.copied} copiés, ${result.unchanged} inchangés → ${result.destination}`);
+    if (!result.ok) log.warn('[backup]', result.errors.slice(0, 20));
+    const latest = await loadBackupSettings();
+    await saveBackupSettings({ ...latest, last: result });
+    notifyBackup({ running: false, last: result });
+    return result;
+  })();
+  try { return await backupRunning; }
+  finally {
+    backupRunning = null;
+    if (backupPending) { backupPending = false; scheduleBackup(1000); }
+  }
+}
+
+/** Planifie une sauvegarde auto (si activée) — appelée après chaque écriture. */
+function scheduleBackup(delay = BACKUP_DEBOUNCE_MS) {
+  if (backupTimer) clearTimeout(backupTimer);
+  backupTimer = setTimeout(async () => {
+    backupTimer = null;
+    const s = await loadBackupSettings();
+    if (s.enabled && s.folder) void doBackup();
+  }, delay);
+}
+
+/** ipcMain.handle + déclenche la sauvegarde auto après une écriture réussie. */
+function handleWrite<A extends unknown[], R>(channel: string, fn: (e: Electron.IpcMainInvokeEvent, ...args: A) => Promise<R>) {
+  ipcMain.handle(channel, async (e, ...args) => {
+    const r = await fn(e, ...(args as A));
+    scheduleBackup();
+    return r;
+  });
+}
+
+ipcMain.handle('backup:get', async () => ({ ...(await loadBackupSettings()), running: !!backupRunning }));
+
+ipcMain.handle('backup:choose-folder', async () => {
+  const w = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const opts: Electron.OpenDialogOptions = {
+    title: 'Dossier de sauvegarde RapidFit',
+    buttonLabel: 'Choisir',
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const res = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
+  if (res.canceled || !res.filePaths[0]) return { folder: null };
+  const folder = res.filePaths[0];
+  if (isNested(rapidfitDir(), folder)) {
+    return { folder: null, error: 'nested' };
+  }
+  return { folder };
+});
+
+ipcMain.handle('backup:set', async (_e, patch: { enabled?: boolean; folder?: string | null }) => {
+  const cur = await loadBackupSettings();
+  const next: BackupSettings = { ...cur, ...patch };
+  if (!next.folder) next.enabled = false;
+  await saveBackupSettings(next);
+  if (next.enabled && next.folder) scheduleBackup(1000);
+  return next;
+});
+
+ipcMain.handle('backup:run-now', async () => doBackup());
+
+ipcMain.handle('backup:open-folder', async () => {
+  const s = await loadBackupSettings();
+  if (s.folder) await shell.openPath(s.last?.destination ?? s.folder);
+});
+
 // ── Window ────────────────────────────────────────────────────────────────────
 
 function createWindow() {
@@ -166,6 +266,9 @@ app.whenReady().then(async () => {
 
   // Start local file server (port assigned by OS)
   await startFileServer();
+
+  // Sauvegarde de rattrapage au démarrage (si activée)
+  scheduleBackup(10_000);
 
   // On macOS, request system-level camera access before the window opens.
   // setPermissionRequestHandler handles Electron's internal layer; this call
@@ -475,7 +578,7 @@ ipcMain.handle('sessions:list', async () => {
   return { clients, sessionsByClient };
 });
 
-ipcMain.handle('sessions:create-client', async (_e, client: Client) => {
+handleWrite('sessions:create-client', async (_e, client: Client) => {
   await ensureDir(rapidfitDir());
   const clientDir = path.join(rapidfitDir(), 'clients', client.id);
   await ensureDir(path.join(clientDir, 'sessions'));
@@ -490,7 +593,7 @@ ipcMain.handle('sessions:create-client', async (_e, client: Client) => {
   return saved;
 });
 
-ipcMain.handle('sessions:create-session', async (_e, session: Session) => {
+handleWrite('sessions:create-session', async (_e, session: Session) => {
   const sessionDir = path.join(
     rapidfitDir(), 'clients', session.clientId, 'sessions', session.id,
   );
@@ -504,7 +607,7 @@ ipcMain.handle('sessions:create-session', async (_e, session: Session) => {
   return saved;
 });
 
-ipcMain.handle('sessions:save-capture', async (_e, {
+handleWrite('sessions:save-capture', async (_e, {
   sessionFolderPath, filename, buffer, sourceRecording, sourceTime,
 }: { sessionFolderPath: string; filename: string; buffer: Uint8Array; sourceRecording?: string; sourceTime?: number }) => {
   const dest = path.join(sessionFolderPath, 'captures', filename);
@@ -536,7 +639,7 @@ ipcMain.handle('sessions:delete-recording', async (_e, { filePath }: { filePath:
   try { await fs.unlink(`${filePath}.info.json`); } catch { /* sidecar may not exist */ }
 });
 
-ipcMain.handle('sessions:update-client', async (_e, client: Client) => {
+handleWrite('sessions:update-client', async (_e, client: Client) => {
   await fs.writeFile(path.join(client.folderPath, 'client.json'), JSON.stringify(client, null, 2));
   const clients = await readJson<Client[]>(clientsIndex(), []);
   const idx = clients.findIndex(c => c.id === client.id);
@@ -545,7 +648,7 @@ ipcMain.handle('sessions:update-client', async (_e, client: Client) => {
   return client;
 });
 
-ipcMain.handle('sessions:save-state', async (_e, {
+handleWrite('sessions:save-state', async (_e, {
   sessionFolderPath, state,
 }: { sessionFolderPath: string; state: unknown }) => {
   await fs.writeFile(
@@ -636,12 +739,12 @@ ipcMain.handle('company:save', async (_e, settings: unknown) => {
 });
 
 // ── Report data ───────────────────────────────────────────────────────────────
-ipcMain.handle('sessions:save-report', async (_e, { sessionFolderPath, data }: { sessionFolderPath: string; data: unknown }) => {
+handleWrite('sessions:save-report', async (_e, { sessionFolderPath, data }: { sessionFolderPath: string; data: unknown }) => {
   await fs.writeFile(path.join(sessionFolderPath, 'report.json'), JSON.stringify(data, null, 2), 'utf-8');
 });
 
 // Copie du PDF exporté dans <session>/reports/ — sans jamais écraser une version.
-ipcMain.handle('sessions:save-report-pdf', async (_e, {
+handleWrite('sessions:save-report-pdf', async (_e, {
   sessionFolderPath, filename, buffer,
 }: { sessionFolderPath: string; filename: string; buffer: Uint8Array }) => {
   const dir = path.join(sessionFolderPath, 'reports');

@@ -99,7 +99,8 @@
     "companyPhone": "Téléphone",
     "companyLogo": "Logo",
     "companyLogoEmpty": "Aucun logo",
-    "companyLogoPick": "Choisir…"
+    "companyLogoPick": "Choisir…",
+    "tabBackup": "Sauvegarde"
   },
   "report": {
     "title": "📋 Compte rendu",
@@ -717,5 +718,21 @@
   "skeleton": {
     "noPose": "Aucune pose détectée sur cette image",
     "poseError": "Détection de pose indisponible (vidéo requise / réessayez)"
+  },
+  "backup": {
+    "intro": "Copie automatique de vos clients, sessions, comptes rendus PDF et captures vers un dossier de votre choix (disque externe, NAS, dossier Google Drive ou Dropbox). Les vidéos ne sont pas copiées. Sauvegarde à sens unique : rien n'est jamais supprimé dans le dossier de sauvegarde.",
+    "folder": "Dossier de sauvegarde",
+    "noFolder": "Aucun dossier choisi",
+    "choose": "Choisir…",
+    "change": "Changer…",
+    "driveHint": "Astuce : avec « Google Drive pour ordinateur », choisissez un dossier dans « Mon Drive » pour une sauvegarde en ligne.",
+    "auto": "Sauvegarde automatique (après chaque modification)",
+    "runNow": "Sauvegarder maintenant",
+    "running": "Sauvegarde en cours…",
+    "open": "Ouvrir le dossier",
+    "lastOk": "Dernière sauvegarde : {{date}} — {{copied}} fichier(s) copié(s), {{unchanged}} inchangé(s)",
+    "lastErrors": "Dernière sauvegarde : {{date}} — {{n}} erreur(s)",
+    "nested": "Ce dossier est à l'intérieur du dossier RapidFit : choisissez un autre emplacement.",
+    "desktopOnly": "La sauvegarde est disponible dans l'application RapidFit (Mac / Windows)."
   }
 }

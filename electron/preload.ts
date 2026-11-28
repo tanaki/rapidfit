@@ -82,6 +82,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sessionsLoadReport: (sessionFolderPath: string) => ipcRenderer.invoke('sessions:load-report', sessionFolderPath),
   sessionsSaveReportPdf: (payload: unknown) => ipcRenderer.invoke('sessions:save-report-pdf', payload),
 
+  // ── Sauvegarde ──────────────────────────────────────────────────────────────
+  backupGet:          () => ipcRenderer.invoke('backup:get'),
+  backupChooseFolder: () => ipcRenderer.invoke('backup:choose-folder'),
+  backupSet:          (patch: unknown) => ipcRenderer.invoke('backup:set', patch),
+  backupRunNow:       () => ipcRenderer.invoke('backup:run-now'),
+  backupOpenFolder:   () => ipcRenderer.invoke('backup:open-folder'),
+  onBackupStatus: (cb: (status: unknown) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, status: unknown) => cb(status);
+    ipcRenderer.on('backup:status', handler);
+    return () => ipcRenderer.removeListener('backup:status', handler);
+  },
+
   // ── App assets ───────────────────────────────────────────────────────────────
   appGetAssetPath: (name: string) => ipcRenderer.invoke('app:get-asset-path', name),
 
