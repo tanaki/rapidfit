@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import type { Capture, Recording, PaneSource } from '../types';
 import { uid } from '../utils/uid';
 import { saveRecordingToFile } from '../utils/saveFile';
@@ -15,6 +15,8 @@ interface Params {
   onNavigateToSource?: (recordingId: string, time: number) => void;
 }
 
+const MEDIA_PANEL_KEY = 'rapidfit.showMediaPanel';
+
 export function useAppMedia({
   splitMode, activePaneIndex, setPaneBSource, sessions, persistRecording, removeRecording, onNavigateToSource,
 }: Params) {
@@ -24,7 +26,14 @@ export function useAppMedia({
   const [activeImage, setActiveImage] = useState<Capture | null>(null);
   const [captureLabels, setCaptureLabels] = useState<Record<string, string>>({});
   const [recordingLabels, setRecordingLabels] = useState<Record<string, string>>({});
-  const [showMediaPanel, setShowMediaPanel] = useState(true);
+  // Panneau Médias : on rouvre l'app dans l'état où on l'a laissée ;
+  // fermé par défaut au tout premier lancement.
+  const [showMediaPanel, setShowMediaPanel] = useState<boolean>(() => {
+    try { return localStorage.getItem(MEDIA_PANEL_KEY) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(MEDIA_PANEL_KEY, showMediaPanel ? '1' : '0'); } catch { /* stockage indisponible */ }
+  }, [showMediaPanel]);
 
   // Keep a stable ref to avoid stale closures in handleImportFile
   const splitModeRef = useRef(splitMode);
