@@ -9,6 +9,29 @@ function makeLayer(name: string): Layer {
   return { id: uid(), name, visible: true, opacity: 100, locked: false, elements: [] };
 }
 
+/**
+ * Prochain numéro libre pour un nom de calque auto-numéroté (« Calque {n} »,
+ * « Trajectoire {n} »…). On prend le plus petit entier ≥ 1 non utilisé parmi les
+ * calques de la même source : la numérotation repart de 1 dans une nouvelle
+ * session et réutilise les numéros libérés par une suppression.
+ */
+export function nextLayerName(template: string, layers: Layer[], sourceKey?: string): string {
+  const [before, after = ''] = template.split('{n}');
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${esc(before)}(\\d+)${esc(after)}$`);
+  const used = new Set<number>();
+  for (const l of layers) {
+    if (sourceKey !== undefined && l.sourceKey !== undefined && l.sourceKey !== sourceKey) continue;
+    const m = re.exec(l.name);
+    if (m) used.add(Number(m[1]));
+  }
+  let n = 1;
+  while (used.has(n)) n++;
+  return `${before}${n}${after}`;
+}
+
+const defaultTemplate = () => i18n.t('layers.default', { n: '{n}' });
+
 export function useLayers(initialName = 'Calque 1') {
   // Create the initial layer once — stable via ref so both useState calls share the same id
   const initRef = useRef<Layer | null>(null);
@@ -36,7 +59,7 @@ export function useLayers(initialName = 'Calque 1') {
 
   // Crée automatiquement un nouveau calque pour chaque annotation
   const addElementOnNewLayer = useCallback((el: AnnotationElement, cueTime?: number, sourceKey?: string) => {
-    const newLayer = makeLayer(i18n.t('layers.default', { n: layers.length + 1 }));
+    const newLayer = makeLayer(nextLayerName(defaultTemplate(), layers, sourceKey));
     setHistory(h => [...h.slice(-49), layers]);
     setFuture([]);
     setLayers(prev => [...prev, { ...newLayer, elements: [el], cueTime, sourceKey }]);
@@ -47,9 +70,10 @@ export function useLayers(initialName = 'Calque 1') {
     setLayers(prev => prev.map(l => l.id === layerId ? { ...l, cueTime: time } : l));
   }, []);
 
-  /** Crée un calque nommé vide ; retourne l'id du calque. */
+  /** Crée un calque nommé vide ; retourne l'id du calque.
+   *  Si `name` contient `{n}`, il est remplacé par le prochain numéro libre. */
   const addNamedLayer = useCallback((name: string, sourceKey?: string): string => {
-    const newLayer = makeLayer(name);
+    const newLayer = makeLayer(name.includes('{n}') ? nextLayerName(name, layers, sourceKey) : name);
     setHistory(h => [...h.slice(-49), layers]);
     setFuture([]);
     setLayers(prev => [...prev, { ...newLayer, sourceKey }]);
@@ -111,7 +135,7 @@ export function useLayers(initialName = 'Calque 1') {
 
   const layerActions = {
     onAdd: () => {
-      const l = makeLayer(i18n.t('layers.default', { n: layers.length + 1 }));
+      const l = makeLayer(nextLayerName(defaultTemplate(), layers));
       setLayers(prev => [...prev, l]);
       setActiveLayerId(l.id);
     },

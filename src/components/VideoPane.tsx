@@ -238,10 +238,10 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
     const ap = annotationPropsRef.current;
     if (!ap?.onAddNamedLayer) return;
 
-    const colorIdx  = trajCounterRef.current % FREE_COLORS.length;
+    const colorIdx  = trajCounterRef.current++ % FREE_COLORS.length;
     const color     = FREE_COLORS[colorIdx];
-    const layerName = `Trajectoire ${++trajCounterRef.current}`;
-    const layerId   = ap.onAddNamedLayer(layerName);
+    // {n} → plus petit numéro libre (repart de 1 par session / après suppression)
+    const layerId   = ap.onAddNamedLayer('Trajectoire {n}');
 
     // Crée tout de suite un élément trajectory vide dans le calque : il sera
     // rempli (figé) à chaque pause vidéo via bakeTrajectories(). Persistance
