@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Layer } from '../types';
 import type { Discipline } from '../types';
-import type { AngleElement } from '../types';
+import type { AngleElement, HVAngleElement } from '../types';
 import {
   REFERENCE_ROWS,
   getRange,
@@ -59,8 +59,12 @@ function formatRange(range: ReferenceRange): string {
 
 // Retourne la meilleure valeur mesurée depuis les éléments d'un calque donné
 function getBestAngle(layer: Layer | undefined, range: ReferenceRange | null) {
-  if (!layer || !range) return null;
-  const angles = layer.elements.filter((e): e is AngleElement => e.type === 'angle');
+  // Calque supprimé, masqué ou d'une autre source → plus de statut affiché.
+  if (!layer || !range || layer.visible === false) return null;
+  // Angles 3 points ET angles à base horizontale/verticale (tronc, etc.).
+  const angles = layer.elements.filter(
+    (e): e is AngleElement | HVAngleElement => e.type === 'angle' || e.type === 'hv-angle',
+  );
   if (!angles.length) return null;
   const center = (range.min + range.max) / 2;
   const best = angles.reduce((a, b) =>
@@ -100,7 +104,7 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: Cotes
         {REFERENCE_ROWS.map(row => {
           const range = getRange(row, discipline);
           // Calque lié à cette cote (n'importe quel calque, pas juste l'actif)
-          const linkedLayer = layers.find(l => l.coteKey === row.key);
+          const linkedLayer = layers.find(l => l.coteKey === row.key && l.visible !== false);
           const measured = !row.isCheck && range ? getBestAngle(linkedLayer, range) : null;
           // Mise en surbrillance : le calque actif est lié à cette cote
           const isActive = activeCoteKey === row.key;

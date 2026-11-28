@@ -193,7 +193,7 @@ export default function App() {
   // Tools (shared across all canvases)
   const [tool, setTool] = useState<Tool>('pan');
   const [color, setColor] = useState('#ef4444');
-  const [skeletonFacing, setSkeletonFacing] = useState<'left' | 'right'>('right');
+  const [skeletonFacing, setSkeletonFacing] = useState<'left' | 'right'>('left');
   const [poseDetecting, setPoseDetecting] = useState(false);
   const [poseToast, setPoseToast] = useState<string | null>(null);
 
@@ -629,7 +629,9 @@ export default function App() {
           }}
           cotesProps={sessions.activeSession ? {
             discipline: sessions.activeSession.discipline,
-            layers: activeLayers.layers,
+            // Uniquement les calques de la source affichée : un calque d'une autre
+            // vidéo/capture ne doit pas colorer le guide des cotes.
+            layers: layersForPanel(activeLayers.layers, activeSrcKey),
             activeLayerId: activeLayers.activeLayerId,
             onSelectCote: (key: string | null) => {
               const id = activeLayers.activeLayerId;
