@@ -223,7 +223,10 @@ function trackLaunch() {
   const from = fsSync.existsSync(marker) ? fsSync.readFileSync(marker, 'utf8').trim() : '';
   const version = app.getVersion();
   if (from === version) return;
-  const body = new URLSearchParams({ event: from ? 'update' : 'install', version, from, os: `${process.platform}-${process.arch}` });
+  const body = new URLSearchParams({
+    event: from ? 'update' : 'install', version, from, os: `${process.platform}-${process.arch}`,
+    lang: app.getLocale(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
   fetch(TRACK_URL, { method: 'POST', body })
     .then(r => { if (r.ok) fsSync.writeFileSync(marker, version); }) // sinon on retente au prochain lancement
     .catch(err => log.warn('[track]', err.message));
