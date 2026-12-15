@@ -179,6 +179,7 @@ app.whenReady().then(async () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
   if (!isDev) {
+    trackLaunch();
     log.info(`[updater] version courante : ${app.getVersion()}`);
     // Repo public → aucune authentification nécessaire.
     if (process.platform === 'darwin') {
@@ -212,6 +213,21 @@ app.on('before-quit', e => {
   });
   w.webContents.send('app:before-quit');
 });
+
+// ── Compteur anonyme installs / mises à jour ──────────────────────────────────
+// Ping une fois par changement de version (1er lancement = install, sinon update).
+const TRACK_URL = 'https://escampette.bike/rapidfit/track.php';
+
+function trackLaunch() {
+  const marker = path.join(app.getPath('userData'), 'last-version');
+  const from = fsSync.existsSync(marker) ? fsSync.readFileSync(marker, 'utf8').trim() : '';
+  const version = app.getVersion();
+  if (from === version) return;
+  const body = new URLSearchParams({ event: from ? 'update' : 'install', version, from, os: `${process.platform}-${process.arch}` });
+  fetch(TRACK_URL, { method: 'POST', body })
+    .then(r => { if (r.ok) fsSync.writeFileSync(marker, version); }) // sinon on retente au prochain lancement
+    .catch(err => log.warn('[track]', err.message));
+}
 
 // ── Auto-updater Windows (electron-updater) ───────────────────────────────────
 
