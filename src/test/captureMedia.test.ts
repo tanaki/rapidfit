@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { stripTimestamp } from '../utils/formatDate';
+import { measuredCotes } from '../data/referenceAngles';
+import { drawAnglePanel } from '../utils/captureFrame';
+import type { Layer, AngleElement } from '../types';
+
+describe('stripTimestamp (nom affiché des captures)', () => {
+  it('reprend le nom du fichier importé, sans extension', () => {
+    expect(stripTimestamp('Vélo client face.jpeg')).toBe('Vélo client face');
+  });
+  it('formate les captures faites dans l\'app', () => {
+    expect(stripTimestamp('Capture_A_2024-01-05_14h30m00.png')).toBe('Capture_A · 05/01/2024 14:30');
+  });
+});
+
+const angle = (deg: number): AngleElement => ({
+  type: 'angle', id: `a${deg}`, p0: { x: 0, y: 0 }, p1: { x: 1, y: 1 }, p2: { x: 2, y: 0 },
+  color: '#fff', strokeWidth: 2, angle: deg,
+});
+const layer = (coteKey: string, angles: number[], visible = true): Layer =>
+  ({ id: coteKey, name: coteKey, visible, opacity: 100, locked: false, coteKey, elements: angles.map(angle) });
+
+describe('measuredCotes (bloc d\'angles de la capture)', () => {
+  it('statut ok / warn / error selon la plage de référence (extension genou 139–145°)', () => {
+    expect(measuredCotes([layer('kneeExtension', [142])], 'route')[0]).toMatchObject({ key: 'kneeExtension', status: 'ok' });
+    expect(measuredCotes([layer('kneeExtension', [148])], 'route')[0].status).toBe('warn');
+    expect(measuredCotes([layer('kneeExtension', [160])], 'route')[0].status).toBe('error');
+  });
+  it('garde l\'angle le plus proche du centre, ignore calques masqués et sans angle', () => {
+    expect(measuredCotes([layer('kneeExtension', [160, 141])], 'route')[0].angle).toBe(141);
+    expect(measuredCotes([layer('kneeExtension', [142], false)], 'route')).toEqual([]);
+    expect(measuredCotes([layer('kneeExtension', [])], 'route')).toEqual([]);
+  });
+});
+
+describe('drawAnglePanel', () => {
+  it('écrit chaque valeur dans la couleur de son statut', () => {
+    const drawn: { text: string; color: string }[] = [];
+    const ctx = {
+      fillStyle: '', font: '', textAlign: '', textBaseline: '',
+      fillRect() {}, beginPath() {}, arc() {}, fill() {},
+      measureText: (t: string) => ({ width: t.length * 8 }),
+      fillText(this: { fillStyle: string }, text: string) { drawn.push({ text, color: this.fillStyle }); },
+    } as unknown as CanvasRenderingContext2D;
+    drawAnglePanel(ctx, 1280, 324, 720, 'Guide des cotes', [
+      { label: 'Extension du genou', range: '139–145°', angle: 142.4, status: 'ok' },
+      { label: 'Angle du tronc', range: '40–50°', angle: 61, status: 'error' },
+    ]);
+    expect(drawn).toContainEqual({ text: '142°', color: '#4ade80' });
+    expect(drawn).toContainEqual({ text: '61°', color: '#ef4444' });
+    expect(drawn.map(d => d.text)).toContain('Extension du genou');
+  });
+});

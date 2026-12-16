@@ -712,7 +712,8 @@
     "recordings": "Vidéos",
     "noCaptures": "Aucune capture",
     "noRecordings": "Aucune vidéo",
-    "doubleClickRename": "Double-clic pour renommer"
+    "doubleClickRename": "Double-clic pour renommer",
+    "rename": "Renommer"
   },
   "skeleton": {
     "noPose": "Aucune pose détectée sur cette image",

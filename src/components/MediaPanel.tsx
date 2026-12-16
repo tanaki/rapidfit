@@ -2,8 +2,9 @@ import { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Capture, Recording } from '../types';
 import { formatDuration } from '../hooks/useRecorder';
+import { stripTimestamp } from '../utils/formatDate';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCamera } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faPen } from '@fortawesome/free-solid-svg-icons';
 
 // ── Inline rename input ───────────────────────────────────────────────────────
 
@@ -18,6 +19,9 @@ function RenameInput({
 }) {
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
+  // Évite qu'un blur (démontage après Échap/Entrée) ne valide une 2e fois.
+  const done = useRef(false);
+  const finish = (fn: () => void) => { if (!done.current) { done.current = true; fn(); } };
 
   return (
     <input
@@ -26,10 +30,11 @@ function RenameInput({
       value={draft}
       onChange={e => setDraft(e.target.value)}
       onKeyDown={e => {
-        if (e.key === 'Enter')  { e.preventDefault(); onCommit(draft.trim() || value); }
-        if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+        if (e.key === 'Enter')  { e.preventDefault(); finish(() => onCommit(draft.trim() || value)); }
+        // stopPropagation : Échap ne doit pas fermer le panneau / désélectionner derrière.
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(onCancel); }
       }}
-      onBlur={() => onCommit(draft.trim() || value)}
+      onBlur={() => finish(() => onCommit(draft.trim() || value))}
       onClick={e => e.stopPropagation()}
       className="w-full bg-[#22223b] border border-indigo-500 rounded px-1 text-[11px] text-slate-100 outline-none"
     />
@@ -88,6 +93,12 @@ function CaptureCard({
               title={t('recording.view', 'Afficher')}
               className="w-6 h-6 flex items-center justify-center rounded bg-white/10 hover:bg-white/25 text-white text-xs transition-colors"
             >👁</button>
+            <button
+              onClick={e => { e.stopPropagation(); setEditing(true); }}
+              title={t('media.rename')}
+              aria-label={t('media.rename')}
+              className="w-6 h-6 flex items-center justify-center rounded bg-white/10 hover:bg-white/25 text-white text-xs transition-colors"
+            ><FontAwesomeIcon icon={faPen} /></button>
             <button
               onClick={e => { e.stopPropagation(); onDownload(); }}
               title={t('recording.download')}
@@ -358,27 +369,4 @@ export function MediaPanel({
 
     </div>
   );
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/** Formate les noms auto-générés pour l'affichage avec date + heure.
- *  "Vidéo_2024-01-05_14h30m00.webm"     → "Vidéo · 05/01/2024 14:30"
- *  "Capture_A_2024-01-05_14h30m00.png"  → "Capture A · 05/01/2024 14:30"
- *  Anciens noms ISO toujours supportés. */
-function stripTimestamp(name: string): string {
-  const base = name.replace(/\.[^.]+$/, '');
-  // Nouveau format : Préfixe_YYYY-MM-DD_HHhMMmSS
-  const m = base.match(/^(.+?)_(\d{4})-(\d{2})-(\d{2})_(\d{2})h(\d{2})m\d{2}$/);
-  if (m) {
-    const [, prefix, yyyy, mm, dd, hh, min] = m;
-    return `${prefix} · ${dd}/${mm}/${yyyy} ${hh}:${min}`;
-  }
-  // Ancien format ISO : Recording_YYYY-MM-DDTHH-MM-…
-  const old = base.match(/^(Recording|Capture[^_]*)_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})/);
-  if (old) {
-    const [, prefix, yyyy, mm, dd, hh, min] = old;
-    return `${prefix} · ${dd}/${mm}/${yyyy} ${hh}:${min}`;
-  }
-  return base;
 }

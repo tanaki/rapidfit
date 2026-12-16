@@ -15,6 +15,11 @@ interface Params {
   onNavigateToSource?: (recordingId: string, time: number) => void;
 }
 
+// Au rechargement d'une session, l'id d'une capture = son nom de fichier
+// (useSessions.loadSessionAssets) : on l'utilise dès la création pour que les
+// renommages (mediaLabels, indexés par id) survivent au rechargement.
+const captureId = (name: string, persisted: boolean) => (persisted ? name : uid());
+
 const MEDIA_PANEL_KEY = 'rapidfit.showMediaPanel';
 
 export function useAppMedia({
@@ -47,7 +52,7 @@ export function useAppMedia({
   ) => {
     const url = URL.createObjectURL(blob);
     const cap: Capture = {
-      id: uid(), name, blob, url, createdAt: new Date(), paneLabel,
+      id: captureId(name, !!sessions.activeSession), name, blob, url, createdAt: new Date(), paneLabel,
       sourceRecording: sourceInfo?.recordingId,
       sourceTime: sourceInfo?.frameTime,
     };
@@ -128,7 +133,7 @@ export function useAppMedia({
     const url = URL.createObjectURL(file);
     const isImage = /\.(png|jpe?g|webp|gif)$/i.test(file.name);
     if (isImage) {
-      const cap: Capture = { id: uid(), name: file.name, blob: file, url, createdAt: new Date() };
+      const cap: Capture = { id: captureId(file.name, !!sessions.activeSession), name: file.name, blob: file, url, createdAt: new Date() };
       setCaptures(prev => [cap, ...prev]);
       if (sessions.activeSession) sessions.saveCapture(sessions.activeSession, file, file.name);
       handleSelectCapture(cap);

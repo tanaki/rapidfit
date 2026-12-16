@@ -7,6 +7,7 @@ import { ZoomControls } from './ZoomControls';
 import { GuideOverlay } from './GuideOverlay';
 import { GridOverlay } from './GridOverlay';
 import { capturePane } from '../utils/captureFrame';
+import { measuredCotes, formatRange } from '../data/referenceAngles';
 import { computeVideoRect, type VideoRect } from '../hooks/useVideoRect';
 import { uid } from '../utils/uid';
 import { useTracking, applyTrackingToSkeleton, TRACKING_JOINTS, FREE_COLORS } from '../hooks/useTracking';
@@ -630,6 +631,12 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
                 label,
                 annotationProps?.layers,
                 videoRect,
+                annotationProps?.discipline && {
+                  title: t('guide.title'),
+                  rows: measuredCotes(annotationProps.layers, annotationProps.discipline).map(c => ({
+                    label: t(`guide.${c.key}`), range: formatRange(c.range), angle: c.angle, status: c.status,
+                  })),
+                },
               );
               const sourceInfo = source.type === 'recording'
                 ? { recordingId: source.recording.id, frameTime: videoRef.current?.currentTime ?? 0 }
