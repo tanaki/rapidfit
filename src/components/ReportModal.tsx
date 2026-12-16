@@ -509,10 +509,12 @@ export function ReportModal({ captures, captureLabels, client, session, company,
             </span>
           )}
           <button onClick={handleExport} disabled={exporting}
-            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-lg transition-colors">
-            {exporting
-              ? <><span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />{t('report.generating')}</>
-              : t('report.export')}
+            className="grid px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-lg transition-colors">
+            {/* Les 2 libellés occupent la même cellule : le bouton garde la largeur du plus long. */}
+            <span className={`col-start-1 row-start-1 ${exporting ? 'invisible' : ''}`}>{t('report.export')}</span>
+            <span className={`col-start-1 row-start-1 flex items-center justify-center gap-2 ${exporting ? '' : 'invisible'}`}>
+              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />{t('report.generating')}
+            </span>
           </button>
         </div>
       </div>
