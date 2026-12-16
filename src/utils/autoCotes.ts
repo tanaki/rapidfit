@@ -56,6 +56,8 @@ export function pickCoteFrames(frames: PoseFrame[], discipline: Discipline, colo
   if (!frames.length) return [];
   const bottom = frames.reduce((a, b) => (kneeAngle(b) > kneeAngle(a) ? b : a));
   const top    = frames.reduce((a, b) => (kneeAngle(b) < kneeAngle(a) ? b : a));
+  // Une seule frame de posture (tronc médian) : 3 moments par vidéo → 3 captures dans le compte rendu.
+  const posture = medianFrame(frames, fr => measure(fr, COTE_SPECS.trunkAngle));
 
   const rows = REFERENCE_ROWS.filter(row => COTE_SPECS[row.key] && !row.isCheck && getRange(row, discipline));
   return rows.map((row, i) => {
@@ -63,7 +65,7 @@ export function pickCoteFrames(frames: PoseFrame[], discipline: Discipline, colo
     const color = colors[i % colors.length];
     const f = spec.moment === 'bottom' ? bottom
             : spec.moment === 'top'    ? top
-            : medianFrame(frames, fr => measure(fr, spec));
+            : posture;
     const angle = measure(f, spec);
     const el: AngleElement | HVAngleElement = 'line' in spec
       ? { type: 'hv-angle', id: uid(), p1: f.points[spec.line[0]], p2: f.points[spec.line[1]], mode: 'h', angle, color, strokeWidth: 2 }

@@ -406,6 +406,7 @@ export default function App() {
     activeLayers.addCoteLayers(
       picks.map(p => ({ name: t(`guide.${p.key}`), coteKey: p.key, cueTime: p.t, el: p.el })),
       activeSrcKey ?? undefined,
+      pane?.getVideoRect() ?? undefined,
     );
     seekActivePane(picks[0].t);
     showToast(t('autoCotes.done', { count: picks.length }));
@@ -682,7 +683,12 @@ export default function App() {
               if (linked) { showCote(linked.id, linked.cueTime); return; }
               const id = activeLayers.activeLayerId;
               if (!id || !key) return;
-              activeLayers.layerActions.onLinkCote(id, key);
+              // Moment + taille de référence : le compte rendu pourra redessiner ce calque sur sa frame.
+              const onVideo = activeSrcKey?.startsWith('rec:');
+              activeLayers.layerActions.onLinkCote(id, key, onVideo ? {
+                cueTime: activePaneIsB ? playbackTimeB : playbackTime,
+                refSize: (activePaneIsB ? paneRef1 : paneRef0).current?.getVideoRect() ?? undefined,
+              } : undefined);
               activeLayers.layerActions.onRename(id, t(`guide.${key}`));
             },
           } : undefined}
@@ -789,6 +795,11 @@ export default function App() {
           onClose={() => setShowReport(false)}
           onUpdateClient={appSession.handleReportUpdateClient}
           onSave={appSession.handleReportSave}
+          cotesRecap={{
+            layers: [...singleLayers.layers, ...paneLayers1.layers],
+            recordings: media.recordings,
+            recordingLabels: media.recordingLabels,
+          }}
         />
       )}
 

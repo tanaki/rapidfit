@@ -36,6 +36,12 @@ describe('pickCoteFrames', () => {
     expect(el.mode).toBe('h');
   });
 
+  it('mesure épaule et coude sur la même frame de posture que le tronc (1 capture)', () => {
+    const picks = pickCoteFrames(frames, 'route');
+    const t = picks.find(p => p.key === 'trunkAngle')!.t;
+    expect(picks.filter(p => ['shoulderAngle', 'elbowAngle'].includes(p.key)).every(p => p.t === t)).toBe(true);
+  });
+
   it('construit des angles 3 points cohérents (sommet = articulation mesurée)', () => {
     const knee = pickCoteFrames(frames, 'route').find(p => p.key === 'kneeExtension')!.el as AngleElement;
     expect(knee.type).toBe('angle');

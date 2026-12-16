@@ -134,6 +134,9 @@ export interface Layer {
   elements: AnnotationElement[];
   coteKey?: string; // lien persistant vers une cote du guide (clé i18n guide.<key>)
   cueTime?: number; // timestamp (s) dans la vidéo source
+  /** Taille (px) de la zone vidéo dans laquelle les coordonnées des éléments sont exprimées —
+   *  permet de redessiner le calque sur la frame native (compte rendu). */
+  refSize?: { w: number; h: number };
   /** Source sur laquelle le calque a été tracé (rec:<nom> | img:<id> | cam).
    *  Le calque n'est affiché/rescalé que quand cette source est la source active
    *  de la pane. `undefined` = calque hérité (toujours visible, rétrocompat). */
@@ -285,6 +288,9 @@ export interface ReportData {
   // Captures
   capturesBefore: string[];
   capturesAfter: string[];
+  /** Récap auto des cotes : vidéos (Recording.name) avant / après ('' = aucune). */
+  recapBefore?: string;
+  recapAfter?: string;
 }
 
 export const DEFAULT_REPORT: ReportData = {

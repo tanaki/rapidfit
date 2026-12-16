@@ -1,5 +1,7 @@
 import i18n from '../i18n';
-import type { Capture, Client, Session, ReportData, CompanySettings } from '../types';
+import type { Capture, Client, Session, ReportData, CompanySettings, Layer, Recording } from '../types';
+import { REFERENCE_ROWS, measuredCotes, formatRange } from '../data/referenceAngles';
+import { coteLayersByVideo, coteMoments, renderMoments } from './reportCotes';
 import { formatDateFR, mediaLabel } from './formatDate';
 
 const getElectronAPI = () =>
@@ -95,6 +97,8 @@ export async function generatePDF(
   session: Session | null,
   company: CompanySettings,
   captureLabels: Record<string, string> = {},
+  /** Récap auto des cotes : calques des deux panes + vidéos de la session. */
+  cotesRecap?: { layers: Layer[]; recordings: Recording[]; recordingLabels: Record<string, string> },
 ): Promise<GeneratedPdf> {
   const { default: jsPDF } = await import('jspdf');
   const doc    = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -424,6 +428,67 @@ export async function generatePDF(
       renderCol(afterCaps,  capCol2x),
     ]);
     y = Math.max(yLeft, yRight);
+  }
+
+  // ── Récap des cotes avant / après (captures générées depuis les calques liés) ──
+  const byVideo = coteLayersByVideo(cotesRecap?.layers ?? []);
+  const recapCols = [
+    { name: data.recapBefore, title: i18n.t('report.recapBefore') },
+    { name: data.recapAfter,  title: i18n.t('report.recapAfter') },
+  ].flatMap(c => {
+    const rec = c.name ? cotesRecap?.recordings.find(r => r.name === c.name) : undefined;
+    return rec && byVideo.has(rec.name) ? [{ ...c, rec, layers: byVideo.get(rec.name)! }] : [];
+  });
+  const disc = session?.discipline;
+  if (recapCols.length && disc) {
+    newPage();
+    section(i18n.t('report.recapTitle'));
+
+    // Tableau : cote | plage | avant | après (valeur colorée selon le statut).
+    const measured = recapCols.map(c => measuredCotes(c.layers, disc));
+    const keys = REFERENCE_ROWS.filter(r => measured.some(m => m.some(x => x.key === r.key))).map(r => r.key);
+    const colX = [margin, margin + 78, margin + 108, margin + 140];
+    const STATUS_RGB = { ok: [22, 163, 74], warn: [217, 119, 6], error: [220, 38, 38] } as const;
+    doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(90, 90, 110);
+    doc.text(i18n.t('report.recapCote'), colX[0], y);
+    doc.text(i18n.t('report.recapRange'), colX[1], y);
+    recapCols.forEach((c, i) => doc.text(c.title, colX[2 + i], y));
+    y += 5;
+    for (const key of keys) {
+      const range = measured.flatMap(m => m.filter(x => x.key === key))[0].range;
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(30, 30, 40);
+      doc.text(i18n.t(`guide.${key}`), colX[0], y);
+      doc.setTextColor(110, 110, 130);
+      doc.text(formatRange(range), colX[1], y);
+      measured.forEach((m, i) => {
+        const v = m.find(x => x.key === key);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...(v ? STATUS_RGB[v.status] : [170, 170, 180]) as [number, number, number]);
+        doc.text(v ? `${Math.round(v.angle)}°` : '—', colX[2 + i], y);
+      });
+      y += 5;
+    }
+    y += 4;
+
+    // Captures par moment, côte à côte (pied en bas du pédalier en premier).
+    const imgs = await Promise.all(recapCols.map(c =>
+      renderMoments(c.rec, coteMoments(c.layers), disc).catch(() => [])));
+    const colGap = 6;
+    const colW = (pageW - margin * 2 - colGap) / 2;
+    doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(60, 60, 80);
+    needSpace(10);
+    recapCols.forEach((c, i) => doc.text(
+      doc.splitTextToSize(`${c.title} — ${mediaLabel(cotesRecap!.recordingLabels, c.rec)}`, colW)[0] ?? '',
+      margin + i * (colW + colGap), y));
+    y += 3;
+    for (let row = 0; row < Math.max(...imgs.map(l => l.length)); row++) {
+      const h = Math.max(...imgs.map(l => (l[row] ? colW * l[row].h / l[row].w : 0)));
+      needSpace(h + 4);
+      imgs.forEach((l, i) => {
+        if (l[row]) doc.addImage(l[row].dataUrl, 'JPEG', margin + i * (colW + colGap), y, colW, colW * l[row].h / l[row].w, undefined, 'FAST');
+      });
+      y += h + 4;
+    }
   }
 
   // ── Page numbers ─────────────────────────────────────────────────────────────

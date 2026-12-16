@@ -67,6 +67,42 @@ export function drawAnglePanel(
  * - `layers` + `videoRect` are required for correct annotation placement.
  *   `videoRect` is in container-CSS-pixel space (from useVideoRect / computeVideoRect).
  */
+/** Image source + calques (coords dans `refRect`) + bloc d'angles à droite, à la taille outW×outH. */
+export function composeFrame(
+  src: CanvasImageSource | null,
+  outW: number,
+  outH: number,
+  layers?: Layer[],
+  refRect?: { w: number; h: number } | null,
+  angles?: { title: string; rows: CaptureAngleRow[] },
+): HTMLCanvasElement {
+  // Bloc d'angles : bande ajoutée à droite (pas en surimpression) pour garder l'image intacte.
+  const panelW = angles?.rows.length ? Math.round(outH * 0.45) : 0;
+  const out = document.createElement('canvas');
+  out.width  = outW + panelW;
+  out.height = outH;
+  const ctx = out.getContext('2d')!;
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, outW, outH);
+  if (src) ctx.drawImage(src, 0, 0, outW, outH);
+
+  // Annotations. Les coords sont en "content space" (CSS px, origine coin haut-gauche
+  // de refRect). On dessine sur un canvas intermédiaire AUX DIMENSIONS DE refRect
+  // — indispensable car renderLayersWithDraft applique son propre setTransform
+  // (absolu) et écraserait tout scale pré-appliqué. On met ensuite à l'échelle via drawImage.
+  if (layers && layers.length > 0 && refRect && refRect.w > 0 && refRect.h > 0) {
+    const annotTmp = document.createElement('canvas');
+    annotTmp.width  = Math.max(1, Math.round(refRect.w));
+    annotTmp.height = Math.max(1, Math.round(refRect.h));
+    renderLayersWithDraft(annotTmp.getContext('2d')!, layers, null, undefined, undefined, 1, { x: 0, y: 0 }, refRect.w, refRect.h);
+    ctx.drawImage(annotTmp, 0, 0, annotTmp.width, annotTmp.height, 0, 0, outW, outH);
+  }
+
+  if (panelW) drawAnglePanel(ctx, outW, panelW, outH, angles!.title, angles!.rows);
+  return out;
+}
+
 export async function capturePane(
   container: HTMLDivElement,
   paneLabel?: string,
@@ -96,40 +132,10 @@ export async function capturePane(
     outH = container.clientHeight;
   }
 
-  // ── Composite ─────────────────────────────────────────────────────────────
-  // Bloc d'angles : bande ajoutée à droite (pas en surimpression) pour garder l'image intacte.
-  const panelW = angles?.rows.length ? Math.round(outH * 0.45) : 0;
-  const out = document.createElement('canvas');
-  out.width  = outW + panelW;
-  out.height = outH;
-  const ctx = out.getContext('2d')!;
-
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, outW, outH);
-
-  // Source frame at native resolution (no letterbox needed — output = source size)
-  if (video && video.videoWidth) {
-    ctx.drawImage(video, 0, 0, outW, outH);
-  } else if (imgEl && imgEl.naturalWidth) {
-    ctx.drawImage(imgEl, 0, 0, outW, outH);
-  }
-
-  // Annotations. Les coords sont en "content space" (CSS px, origine coin haut-gauche
-  // du videoRect). On dessine sur un canvas intermédiaire AUX DIMENSIONS DU videoRect
-  // — c'est indispensable car renderLayersWithDraft applique son propre setTransform
-  // (absolu) et écraserait tout scale pré-appliqué. On met ensuite l'ensemble à
-  // l'échelle vers la résolution native via drawImage.
-  if (layers && layers.length > 0 && videoRect && videoRect.w > 0 && videoRect.h > 0) {
-    const annotTmp = document.createElement('canvas');
-    annotTmp.width  = Math.max(1, Math.round(videoRect.w));
-    annotTmp.height = Math.max(1, Math.round(videoRect.h));
-    const annotCtx = annotTmp.getContext('2d')!;
-    renderLayersWithDraft(annotCtx, layers, null, undefined, undefined, 1, { x: 0, y: 0 }, videoRect.w, videoRect.h);
-
-    ctx.drawImage(annotTmp, 0, 0, annotTmp.width, annotTmp.height, 0, 0, outW, outH);
-  }
-
-  if (panelW) drawAnglePanel(ctx, outW, panelW, outH, angles!.title, angles!.rows);
+  const out = composeFrame(
+    video && video.videoWidth ? video : imgEl && imgEl.naturalWidth ? imgEl : null,
+    outW, outH, layers, videoRect, angles,
+  );
 
   // ── Output ────────────────────────────────────────────────────────────────
   const suffix = paneLabel ? `_${paneLabel}` : '';
