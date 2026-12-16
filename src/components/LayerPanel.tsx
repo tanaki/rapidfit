@@ -17,7 +17,7 @@ interface CotesProps {
   layers: Layer[];
   activeLayerId: string;
   onSelectCote: (key: string | null) => void;
-  onShowCote?: (layerId: string, time: number) => void;
+  onShowCote?: (layerId: string, time?: number) => void;
 }
 
 interface Props {

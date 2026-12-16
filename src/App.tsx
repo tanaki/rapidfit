@@ -374,6 +374,14 @@ export default function App() {
     else               { paneRef0.current?.seekTo(time); setPlaybackTime(time); }
   }, [activePaneIsB]);
 
+  const showCote = (layerId: string, time?: number) => {
+    const ids = layersForPanel(activeLayers.layers, activeSrcKey).map(l => l.id);
+    activeLayers.layerActions.onSetAllVisible(ids.filter(id => id !== layerId), false);
+    activeLayers.layerActions.onSetAllVisible([layerId], true);
+    activeLayers.setActiveLayerId(layerId);
+    if (time !== undefined) seekActivePane(time);
+  };
+
   const handleAutoCotes = useCallback(async () => {
     const discipline = sessions.activeSession?.discipline;
     if (!discipline) { showToast(t('autoCotes.noSession')); return; }
@@ -666,21 +674,16 @@ export default function App() {
             activeLayerId: activeLayers.activeLayerId,
             // Isole le calque : seul lui reste visible (on peut ensuite en réafficher
             // d'autres depuis la liste des calques pour comparer).
-            onShowCote: (layerId: string, time: number) => {
-              const ids = layersForPanel(activeLayers.layers, activeSrcKey).map(l => l.id);
-              activeLayers.layerActions.onSetAllVisible(ids.filter(id => id !== layerId), false);
-              activeLayers.layerActions.onSetAllVisible([layerId], true);
-              activeLayers.setActiveLayerId(layerId);
-              seekActivePane(time);
-            },
+            onShowCote: showCote,
             onSelectCote: (key: string | null) => {
+              // Cote déjà mesurée : le clic sur la ligne navigue (comme l'œil) au lieu
+              // de relier le calque actif — évite d'écraser un calque par erreur.
+              const linked = layersForPanel(activeLayers.layers, activeSrcKey).find(l => l.coteKey === key);
+              if (linked) { showCote(linked.id, linked.cueTime); return; }
               const id = activeLayers.activeLayerId;
-              if (!id) return;
-              // Toggle : si déjà lié à cette cote → délier
-              const already = activeLayers.layers.find(l => l.id === id)?.coteKey === key;
-              const newKey = already ? null : key;
-              activeLayers.layerActions.onLinkCote(id, newKey);
-              if (newKey) activeLayers.layerActions.onRename(id, t(`guide.${newKey}`));
+              if (!id || !key) return;
+              activeLayers.layerActions.onLinkCote(id, key);
+              activeLayers.layerActions.onRename(id, t(`guide.${key}`));
             },
           } : undefined}
         />
