@@ -51,3 +51,27 @@ describe('drawAnglePanel', () => {
     expect(drawn.map(d => d.text)).toContain('Extension du genou');
   });
 });
+
+describe('useAppMedia — suppression d\'une capture faite pendant la session', () => {
+  it('efface le fichier disque une fois son chemin connu', async () => {
+    const { renderHook, act, waitFor } = await import('@testing-library/react');
+    const { useAppMedia } = await import('../hooks/useAppMedia');
+    const { vi } = await import('vitest');
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const sessionsDeleteCapture = vi.fn();
+    (window as unknown as { electronAPI: unknown }).electronAPI = { sessionsDeleteCapture };
+    const sessions = {
+      activeSession: { id: 's', folderPath: '/s' },
+      saveCapture: vi.fn(() => Promise.resolve('/s/captures/Capture_A.png')),
+    } as never;
+    const { result } = renderHook(() => useAppMedia({
+      splitMode: false, activePaneIndex: 0, setPaneBSource: () => {}, sessions,
+      persistRecording: () => {}, removeRecording: () => {},
+    }));
+    act(() => result.current.handleCapture(new Blob(), 'Capture_A.png'));
+    await waitFor(() => expect(result.current.captures[0].filePath).toBe('/s/captures/Capture_A.png'));
+    act(() => result.current.handleDeleteCapture('Capture_A.png'));
+    expect(sessionsDeleteCapture).toHaveBeenCalledWith({ filePath: '/s/captures/Capture_A.png' });
+  });
+});

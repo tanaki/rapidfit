@@ -318,7 +318,8 @@ export default function App() {
     media.setRecordings(prev => [rec, ...prev]);
     media.setShowMediaPanel(true);
     if (sessions.activeSession) {
-      sessions.saveRecording(sessions.activeSession, rec.blob!, rec.name, rec.duration);
+      sessions.saveRecording(sessions.activeSession, rec.blob!, rec.name, rec.duration)
+        .then(fp => media.setRecordingFilePath(rec.id, fp));
     } else {
       persistRecording(rec);
     }
@@ -712,7 +713,7 @@ export default function App() {
         onToggleMedia={() => media.setShowMediaPanel(v => !v)}
       />
 
-      <input ref={importInputRef} type="file" accept="video/*,.png,.jpg,.jpeg,.webp" className="hidden" onChange={media.handleImportFile} />
+      <input ref={importInputRef} type="file" accept="video/*,.png,.jpg,.jpeg,.webp,.gif" className="hidden" onChange={media.handleImportFile} />
 
       {appSession.showNewSession && (
         <NewSessionModal

@@ -25,7 +25,7 @@ const isDev = !app.isPackaged;
 
 const MIME: Record<string, string> = {
   '.png': 'image/png',   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.webm': 'video/webm',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.webm': 'video/webm',
   '.mp4': 'video/mp4',   '.mov': 'video/quicktime',
 };
 
@@ -548,6 +548,7 @@ ipcMain.handle('sessions:save-recording', async (_e, {
 
 ipcMain.handle('sessions:delete-capture', async (_e, { filePath }: { filePath: string }) => {
   try { await fs.unlink(filePath); } catch { /* file may not exist on disk */ }
+  try { await fs.unlink(`${filePath}.info.json`); } catch { /* sidecar may not exist */ }
 });
 
 ipcMain.handle('sessions:delete-recording', async (_e, { filePath }: { filePath: string }) => {
@@ -598,7 +599,7 @@ ipcMain.handle('sessions:list-captures', async (_e, sessionFolderPath: string) =
     const files = await fs.readdir(dir);
     const items = await Promise.all(
       files
-        .filter(f => /\.(png|jpe?g|webp)$/i.test(f))
+        .filter(f => /\.(png|jpe?g|webp|gif)$/i.test(f))
         .map(async f => {
           const filePath = path.join(dir, f);
           const stat = await fs.stat(filePath);

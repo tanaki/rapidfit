@@ -78,12 +78,12 @@ function CaptureCard({
         {/* Hover actions */}
         {confirming ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/80" onClick={e => e.stopPropagation()}>
-            <span className="text-[10px] text-white font-medium">Supprimer ?</span>
+            <span className="text-[10px] text-white font-medium">{t('media.confirmDelete')}</span>
             <div className="flex gap-1.5">
               <button onClick={e => { e.stopPropagation(); onDelete(); }}
-                className="px-2 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-medium">Oui</button>
+                className="px-2 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-medium">{t('media.yes')}</button>
               <button onClick={e => { e.stopPropagation(); setConfirming(false); }}
-                className="px-2 py-0.5 bg-white/10 hover:bg-white/20 text-white rounded text-[10px]">Non</button>
+                className="px-2 py-0.5 bg-white/10 hover:bg-white/20 text-white rounded text-[10px]">{t('media.no')}</button>
             </div>
           </div>
         ) : (
@@ -196,11 +196,11 @@ function RecordingRow({
         <div className={`flex items-center gap-1 shrink-0 ${isActive ? 'flex' : 'hidden group-hover:flex'}`} onClick={e => e.stopPropagation()}>
           {confirming ? (
             <>
-              <span className="text-[10px] text-slate-300 mr-0.5">Supprimer ?</span>
+              <span className="text-[10px] text-slate-300 mr-0.5">{t('media.confirmDelete')}</span>
               <button onClick={() => onDelete()}
-                className="px-1.5 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-medium">Oui</button>
+                className="px-1.5 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-medium">{t('media.yes')}</button>
               <button onClick={() => setConfirming(false)}
-                className="px-1.5 py-0.5 bg-[#22223b] hover:bg-[#2d2d48] text-slate-300 rounded text-[10px]">Non</button>
+                className="px-1.5 py-0.5 bg-[#22223b] hover:bg-[#2d2d48] text-slate-300 rounded text-[10px]">{t('media.no')}</button>
             </>
           ) : (
             <>

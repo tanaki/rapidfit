@@ -713,7 +713,10 @@
     "noCaptures": "No captures",
     "noRecordings": "No videos",
     "doubleClickRename": "Double-click to rename",
-    "rename": "Rename"
+    "rename": "Rename",
+    "confirmDelete": "Delete?",
+    "yes": "Yes",
+    "no": "No"
   },
   "skeleton": {
     "noPose": "No pose detected in this frame",
