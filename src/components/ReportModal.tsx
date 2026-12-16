@@ -9,6 +9,7 @@ import { Accordion, RadioGroup, CaptureSlot, SvgDiagram } from './report/ReportW
 
 interface Props {
   captures: Capture[];
+  captureLabels?: Record<string, string>;
   client: Client | null;
   session: Session | null;
   company: CompanySettings;
@@ -27,7 +28,7 @@ function migrate(raw: Partial<ReportData> & { selectedCaptureIds?: string[] }): 
   return base;
 }
 
-export function ReportModal({ captures, client, session, company, initialData, onClose, onSave, onUpdateClient }: Props) {
+export function ReportModal({ captures, captureLabels, client, session, company, initialData, onClose, onSave, onUpdateClient }: Props) {
   const { t } = useTranslation();
 
   const [data, setData]           = useState<ReportData>(() => migrate(initialData ?? DEFAULT_REPORT));
@@ -145,7 +146,7 @@ export function ReportModal({ captures, client, session, company, initialData, o
     setExportNotice(null);
     void doSave();
     try {
-      const pdf = await generatePDF(data, captures, client, session, company);
+      const pdf = await generatePDF(data, captures, client, session, company, captureLabels);
       if (session?.folderPath) {
         const dest = await savePdfToSession(pdf, session.folderPath);
         if (dest) {
@@ -450,11 +451,11 @@ export function ReportModal({ captures, client, session, company, initialData, o
             ) : (
               <div className="flex gap-4">
                 <CaptureSlot label="Avant" selected={data.capturesBefore} all={captures}
-                  excluded={data.capturesAfter}
+                  excluded={data.capturesAfter} labels={captureLabels}
                   onToggle={handleCapture} onMoveAll={handleMoveAll} />
                 <div className="w-px bg-[#22223b] shrink-0" />
                 <CaptureSlot label="Après" selected={data.capturesAfter} all={captures}
-                  excluded={data.capturesBefore}
+                  excluded={data.capturesBefore} labels={captureLabels}
                   onToggle={handleCapture} onMoveAll={handleMoveAll} />
               </div>
             )}

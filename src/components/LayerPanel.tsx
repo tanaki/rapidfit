@@ -3,12 +3,11 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Layer } from '../types';
 import type { Discipline } from '../types';
-import type { AngleElement, HVAngleElement } from '../types';
 import {
   REFERENCE_ROWS,
   getRange,
-  getStatus,
-  type ReferenceRange,
+  getBestAngle,
+  formatRange,
   type AngleStatus,
 } from '../data/referenceAngles';
 import { COTE_ILLUSTRATIONS } from '../data/coteIllustrations';
@@ -49,29 +48,6 @@ const STATUS_DOT: Record<AngleStatus, string> = {
   warn:  'bg-yellow-400',
   error: 'bg-red-500',
 };
-
-function formatRange(range: ReferenceRange): string {
-  if (range.approx && range.max - range.min <= 10) {
-    return `~${Math.round((range.min + range.max) / 2)}°`;
-  }
-  return `${range.min}–${range.max}°`;
-}
-
-// Retourne la meilleure valeur mesurée depuis les éléments d'un calque donné
-function getBestAngle(layer: Layer | undefined, range: ReferenceRange | null) {
-  // Calque supprimé, masqué ou d'une autre source → plus de statut affiché.
-  if (!layer || !range || layer.visible === false) return null;
-  // Angles 3 points ET angles à base horizontale/verticale (tronc, etc.).
-  const angles = layer.elements.filter(
-    (e): e is AngleElement | HVAngleElement => e.type === 'angle' || e.type === 'hv-angle',
-  );
-  if (!angles.length) return null;
-  const center = (range.min + range.max) / 2;
-  const best = angles.reduce((a, b) =>
-    Math.abs(a.angle - center) <= Math.abs(b.angle - center) ? a : b
-  );
-  return { angle: best.angle, color: best.color, status: getStatus(best.angle, range) };
-}
 
 function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: CotesProps) {
   const { t } = useTranslation();

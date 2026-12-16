@@ -15,6 +15,11 @@ interface Params {
   onNavigateToSource?: (recordingId: string, time: number) => void;
 }
 
+// Au rechargement d'une session, l'id d'une capture = son nom de fichier
+// (useSessions.loadSessionAssets) : on l'utilise dès la création pour que les
+// renommages (mediaLabels, indexés par id) survivent au rechargement.
+const captureId = (name: string, persisted: boolean) => (persisted ? name : uid());
+
 const MEDIA_PANEL_KEY = 'rapidfit.showMediaPanel';
 
 export function useAppMedia({
@@ -41,13 +46,22 @@ export function useAppMedia({
   splitModeRef.current = splitMode;
   activePaneRef.current = activePaneIndex;
 
+  // Chemin disque connu une fois l'écriture faite : sans lui, supprimer un média
+  // créé pendant la session ne l'effaçait pas du disque (il revenait au rechargement).
+  const setCaptureFilePath = useCallback((id: string, filePath?: string) => {
+    if (filePath) setCaptures(prev => prev.map(c => (c.id === id ? { ...c, filePath } : c)));
+  }, []);
+  const setRecordingFilePath = useCallback((id: string, filePath?: string) => {
+    if (filePath) setRecordings(prev => prev.map(r => (r.id === id ? { ...r, filePath } : r)));
+  }, []);
+
   const handleCapture = useCallback((
     blob: Blob, name: string, paneLabel?: string,
     sourceInfo?: { recordingId?: string; frameTime: number },
   ) => {
     const url = URL.createObjectURL(blob);
     const cap: Capture = {
-      id: uid(), name, blob, url, createdAt: new Date(), paneLabel,
+      id: captureId(name, !!sessions.activeSession), name, blob, url, createdAt: new Date(), paneLabel,
       sourceRecording: sourceInfo?.recordingId,
       sourceTime: sourceInfo?.frameTime,
     };
@@ -57,9 +71,9 @@ export function useAppMedia({
       sessions.saveCapture(sessions.activeSession, blob, name, {
         sourceRecording: sourceInfo?.recordingId,
         sourceTime: sourceInfo?.frameTime,
-      });
+      }).then(fp => setCaptureFilePath(cap.id, fp));
     }
-  }, [sessions]);
+  }, [sessions, setCaptureFilePath]);
 
   const handleDeleteCapture = useCallback((id: string) => {
     setCaptures(prev => {
@@ -128,9 +142,11 @@ export function useAppMedia({
     const url = URL.createObjectURL(file);
     const isImage = /\.(png|jpe?g|webp|gif)$/i.test(file.name);
     if (isImage) {
-      const cap: Capture = { id: uid(), name: file.name, blob: file, url, createdAt: new Date() };
+      const cap: Capture = { id: captureId(file.name, !!sessions.activeSession), name: file.name, blob: file, url, createdAt: new Date() };
       setCaptures(prev => [cap, ...prev]);
-      if (sessions.activeSession) sessions.saveCapture(sessions.activeSession, file, file.name);
+      if (sessions.activeSession) {
+        sessions.saveCapture(sessions.activeSession, file, file.name).then(fp => setCaptureFilePath(cap.id, fp));
+      }
       handleSelectCapture(cap);
     } else {
       const rec: Recording = { id: uid(), name: file.name, blob: file, url, createdAt: new Date(), duration: 0 };
@@ -141,14 +157,15 @@ export function useAppMedia({
       processImportedVideo(file).then(({ duration }) => {
         setRecordings(prev => prev.map(r => r.id === rec.id ? { ...r, duration } : r));
         if (sessions.activeSession) {
-          sessions.saveRecording(sessions.activeSession, file, file.name, duration);
+          sessions.saveRecording(sessions.activeSession, file, file.name, duration)
+            .then(fp => setRecordingFilePath(rec.id, fp));
         } else {
           persistRecording({ ...rec, duration });
         }
       });
     }
     e.target.value = '';
-  }, [sessions, persistRecording, handleSelectCapture, handleSelectRecording]);
+  }, [sessions, persistRecording, handleSelectCapture, handleSelectRecording, setCaptureFilePath, setRecordingFilePath]);
 
   const handleRenameCapture = useCallback((id: string, name: string) => {
     setCaptureLabels(prev => ({ ...prev, [id]: name }));
@@ -176,5 +193,6 @@ export function useAppMedia({
     handleImportFile,
     handleRenameCapture,
     handleRenameRecording,
+    setRecordingFilePath,
   };
 }

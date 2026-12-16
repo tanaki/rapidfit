@@ -1,6 +1,6 @@
 import i18n from '../i18n';
 import type { Capture, Client, Session, ReportData, CompanySettings } from '../types';
-import { formatDateFR } from './formatDate';
+import { formatDateFR, mediaLabel } from './formatDate';
 
 const getElectronAPI = () =>
   (window as unknown as { electronAPI?: Record<string, (...a: unknown[]) => Promise<unknown>> }).electronAPI;
@@ -94,6 +94,7 @@ export async function generatePDF(
   client: Client | null,
   session: Session | null,
   company: CompanySettings,
+  captureLabels: Record<string, string> = {},
 ): Promise<GeneratedPdf> {
   const { default: jsPDF } = await import('jspdf');
   const doc    = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -380,6 +381,7 @@ export async function generatePDF(
     const capColW   = (pageW - margin * 2 - capColGap) / 2;
     const capImgH   = capColW * (9 / 16);
     const capImgGap = 3;
+    const capNameH  = 4; // légende : nom de la capture sous l'image
     const capCol2x  = margin + capColW + capColGap;
 
     doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(60, 60, 80);
@@ -391,7 +393,7 @@ export async function generatePDF(
     const renderCol = async (caps: Capture[], x: number): Promise<number> => {
       let cy = capStartY;
       for (const cap of caps) {
-        if (cy + capImgH > pageH - margin) break;
+        if (cy + capImgH + capNameH > pageH - margin) break;
         try {
           const raw = await toDataUrl(cap.url);
           const { dataUrl } = await compressForPdf(raw, PDF_CAPTURE_MAX_W, PDF_JPEG_QUALITY);
@@ -408,7 +410,11 @@ export async function generatePDF(
           doc.setTextColor(160, 160, 170); doc.setFontSize(8);
           doc.text(i18n.t('report.pdfImageUnavailable'), x + capColW / 2, cy + capImgH / 2, { align: 'center' });
         }
-        cy += capImgH + capImgGap;
+        // Nom affiché (renommage du panneau Médias), tronqué à la largeur de la colonne.
+        // setFont + text sans await entre les deux : les 2 colonnes sont rendues en parallèle.
+        doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(90, 90, 110);
+        doc.text(doc.splitTextToSize(mediaLabel(captureLabels, cap), capColW)[0] ?? '', x, cy + capImgH + 3);
+        cy += capImgH + capNameH + capImgGap;
       }
       return cy;
     };

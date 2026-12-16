@@ -173,11 +173,11 @@ export function useSessions() {
   const saveCapture = useCallback(async (
     session: Session, blob: Blob, filename: string,
     sourceInfo?: { sourceRecording?: string; sourceTime?: number },
-  ): Promise<void> => {
+  ): Promise<string | undefined> => {
     const api = getAPI();
     if (!api || !session.folderPath) return;
     const buffer = new Uint8Array(await blob.arrayBuffer());
-    await api.sessionsSaveCapture({
+    return api.sessionsSaveCapture({
       sessionFolderPath: session.folderPath, filename, buffer,
       ...sourceInfo,
     });
@@ -185,11 +185,11 @@ export function useSessions() {
 
   const saveRecording = useCallback(async (
     session: Session, blob: Blob, filename: string, duration: number,
-  ): Promise<void> => {
+  ): Promise<string | undefined> => {
     const api = getAPI();
     if (!api || !session.folderPath) return;
     const buffer = new Uint8Array(await blob.arrayBuffer());
-    await api.sessionsSaveRecording({ sessionFolderPath: session.folderPath, filename, buffer, duration });
+    return api.sessionsSaveRecording({ sessionFolderPath: session.folderPath, filename, buffer, duration });
   }, []);
 
   const saveSessionState = useCallback(async (

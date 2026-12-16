@@ -318,7 +318,8 @@ export default function App() {
     media.setRecordings(prev => [rec, ...prev]);
     media.setShowMediaPanel(true);
     if (sessions.activeSession) {
-      sessions.saveRecording(sessions.activeSession, rec.blob!, rec.name, rec.duration);
+      sessions.saveRecording(sessions.activeSession, rec.blob!, rec.name, rec.duration)
+        .then(fp => media.setRecordingFilePath(rec.id, fp));
     } else {
       persistRecording(rec);
     }
@@ -516,7 +517,7 @@ export default function App() {
             <div className={`flex items-center gap-2 px-3 py-1.5 ${splitMode ? 'flex-1 border-r border-[#22223b]' : 'w-full'}`}>
               <SourceSelector
                 source={singleSource} devices={devices} recordings={media.recordings}
-                captures={media.captures}
+                captures={media.captures} captureLabels={media.captureLabels} recordingLabels={media.recordingLabels}
                 label={splitMode ? 'A' : t('video.sourceLabel')}
                 onChange={handleSingleSourceChange}
                 onRefreshDevices={refreshDevices}
@@ -526,7 +527,7 @@ export default function App() {
               <div className="flex-1 flex items-center gap-2 px-3 py-1.5">
                 <SourceSelector
                   source={paneBSource} devices={devices} recordings={media.recordings}
-                  captures={media.captures}
+                  captures={media.captures} captureLabels={media.captureLabels} recordingLabels={media.recordingLabels}
                   label="B" onChange={setPaneBSource}
                   onRefreshDevices={refreshDevices}
                 />
@@ -712,7 +713,7 @@ export default function App() {
         onToggleMedia={() => media.setShowMediaPanel(v => !v)}
       />
 
-      <input ref={importInputRef} type="file" accept="video/*,.png,.jpg,.jpeg,.webp" className="hidden" onChange={media.handleImportFile} />
+      <input ref={importInputRef} type="file" accept="video/*,.png,.jpg,.jpeg,.webp,.gif" className="hidden" onChange={media.handleImportFile} />
 
       {appSession.showNewSession && (
         <NewSessionModal
@@ -738,6 +739,7 @@ export default function App() {
       {showReport && (
         <ReportModal
           captures={media.captures}
+          captureLabels={media.captureLabels}
           client={sessions.activeClient}
           session={sessions.activeSession}
           company={company}
