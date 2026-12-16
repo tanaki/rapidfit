@@ -34,9 +34,6 @@ interface Props {
   onMoveUp: (id: string) => void;
   onMoveDown: (id: string) => void;
   cotesProps?: CotesProps;
-  currentTime?: number;
-  onSetCueTime?: (id: string, time: number | undefined) => void;
-  onSeekToCue?: (t: number) => void;
 }
 
 const STATUS_BG: Record<AngleStatus, string> = {
@@ -82,8 +79,11 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote, onShowC
         {REFERENCE_ROWS.map(row => {
           const range = getRange(row, discipline);
           // Calque lié à cette cote (n'importe quel calque, pas juste l'actif)
-          const linkedLayer = layers.find(l => l.coteKey === row.key && l.visible !== false);
-          const measured = !row.isCheck && range ? getBestAngle(linkedLayer, range) : null;
+          // Masqué ou non : on garde la valeur et l'œil pour pouvoir naviguer entre
+          // cotes isolées (badge atténué si le calque est masqué).
+          const linkedLayer = layers.find(l => l.coteKey === row.key);
+          const hidden = linkedLayer?.visible === false;
+          const measured = !row.isCheck && range && linkedLayer ? getBestAngle({ ...linkedLayer, visible: true }, range) : null;
           // Mise en surbrillance : le calque actif est lié à cette cote
           const isActive = activeCoteKey === row.key;
 
@@ -144,7 +144,7 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote, onShowC
 
               {/* Badge valeur mesurée — toujours visible si un calque est lié */}
               {measured && (
-                <div className={`mt-1 ml-3 inline-flex items-center gap-1 rounded px-1.5 py-0.5 border text-[10px] font-mono font-semibold ${STATUS_BG[measured.status]}`}>
+                <div className={`mt-1 ml-3 inline-flex items-center gap-1 rounded px-1.5 py-0.5 border text-[10px] font-mono font-semibold ${STATUS_BG[measured.status]} ${hidden ? 'opacity-40' : ''}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[measured.status]}`} />
                   {Math.round(measured.angle)}°
                   {linkedLayer && !isActive && (
@@ -180,17 +180,11 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote, onShowC
   );
 }
 
-function fmtCue(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
-}
-
 export function LayerPanel({
   layers, activeLayerId,
   onSelect, onAdd, onDelete, onToggleVisible, onSetAllVisible, onToggleLock,
   onRename, onOpacity, onMoveUp, onMoveDown,
-  cotesProps, currentTime, onSetCueTime, onSeekToCue,
+  cotesProps,
 }: Props) {
   const { t } = useTranslation();
   const renameRef = useRef<string | null>(null);
@@ -286,33 +280,6 @@ export function LayerPanel({
                   <span className="text-[9px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded px-1.5 py-px truncate max-w-[120px]">
                     {t(`guide.${layer.coteKey}`)}
                   </span>
-                </div>
-              )}
-
-              {/* Cue point */}
-              {(layer.cueTime !== undefined || onSetCueTime) && (
-                <div className="mt-0.5 ml-10 flex items-center gap-1">
-                  {layer.cueTime !== undefined && (
-                    <button
-                      onClick={e => { e.stopPropagation(); onSeekToCue?.(layer.cueTime!); }}
-                      title={t('layers.seekToCue')}
-                      className="text-[9px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded px-1.5 py-px hover:bg-amber-500/30 transition-colors"
-                    >
-                      ◆ {fmtCue(layer.cueTime)}
-                    </button>
-                  )}
-                  {onSetCueTime && currentTime !== undefined && (
-                    <button
-                      onClick={e => {
-                        e.stopPropagation();
-                        onSetCueTime(layer.id, layer.cueTime !== undefined ? undefined : currentTime);
-                      }}
-                      title={layer.cueTime !== undefined ? t('layers.removeCue') : t('layers.setCue')}
-                      className="text-[9px] w-5 h-5 flex items-center justify-center rounded hover:bg-[#3d3d5c] text-slate-500 hover:text-amber-300 transition-colors"
-                    >
-                      {layer.cueTime !== undefined ? '✕' : '📍'}
-                    </button>
-                  )}
                 </div>
               )}
 

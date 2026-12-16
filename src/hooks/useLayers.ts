@@ -80,10 +80,6 @@ export function useLayers(initialName = 'Calque 1') {
     setActiveLayerId(created[0].id);
   }, [updateLayers]);
 
-  const setCueTime = useCallback((layerId: string, time: number | undefined) => {
-    setLayers(prev => prev.map(l => l.id === layerId ? { ...l, cueTime: time } : l));
-  }, []);
-
   /** Crée un calque nommé vide ; retourne l'id du calque.
    *  Si `name` contient `{n}`, il est remplacé par le prochain numéro libre. */
   const addNamedLayer = useCallback((name: string, sourceKey?: string): string => {
@@ -211,7 +207,7 @@ export function useLayers(initialName = 'Calque 1') {
     layers, activeLayerId, setActiveLayerId,
     history, future,
     addElement, addElementOnNewLayer, addNamedLayer, eraseAt, updateElement, deleteElement, beginDrag,
-    undo, redo, clearActiveLayer, importLayers, rescaleElements, setCueTime, addCoteLayers,
+    undo, redo, clearActiveLayer, importLayers, rescaleElements, addCoteLayers,
     layerActions,
   };
 }

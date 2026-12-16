@@ -60,10 +60,7 @@
     "opacity": "Opacité",
     "default": "Calque {{n}}",
     "initialA": "Calque 1",
-    "initialB": "Calque B-1",
-    "setCue": "Épingler le timecode actuel",
-    "removeCue": "Supprimer le cue point",
-    "seekToCue": "Aller à ce timecode"
+    "initialB": "Calque B-1"
   },
   "video": {
     "noSource": "Aucune source",

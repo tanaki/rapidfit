@@ -390,7 +390,10 @@ export default function App() {
     setAutoCotesProgress(null);
     if (!frames) { showToast(t('autoCotes.noVideo')); return; }
     // Moins d'un quart des frames avec une pose : vidéo inexploitable.
-    const picks = frames.length >= AUTO_COTES_MIN_FRAMES ? pickCoteFrames(frames, discipline) : [];
+    // Une couleur par calque, comme à la main : on part de la couleur courante de la palette.
+    const start = Math.max(0, COLORS.indexOf(color));
+    const palette = COLORS.map((_, i) => COLORS[(start + i) % COLORS.length]);
+    const picks = frames.length >= AUTO_COTES_MIN_FRAMES ? pickCoteFrames(frames, discipline, palette) : [];
     if (!picks.length) { showToast(t('autoCotes.noPose')); return; }
     activeLayers.addCoteLayers(
       picks.map(p => ({ name: t(`guide.${p.key}`), coteKey: p.key, cueTime: p.t, el: p.el })),
@@ -398,7 +401,7 @@ export default function App() {
     );
     seekActivePane(picks[0].t);
     showToast(t('autoCotes.done', { count: picks.length }));
-  }, [sessions.activeSession, activePaneIsB, activeLayers, activeSrcKey, seekActivePane, showToast, t]);
+  }, [sessions.activeSession, activePaneIsB, activeLayers, activeSrcKey, seekActivePane, showToast, t, color]);
 
   // ── Shared annotation props factory ───────────────────────────────────────
   // `srcKey` : source active de la pane. Les annotations sont rattachées à leur
@@ -655,17 +658,18 @@ export default function App() {
           activeLayerId={activeLayers.activeLayerId}
           onSelect={activeLayers.setActiveLayerId}
           {...activeLayers.layerActions}
-          currentTime={activePaneIsB ? playbackTimeB : playbackTime}
-          onSetCueTime={(id, time) => activeLayers.setCueTime(id, time)}
-          onSeekToCue={seekActivePane}
           cotesProps={sessions.activeSession ? {
             discipline: sessions.activeSession.discipline,
             // Uniquement les calques de la source affichée : un calque d'une autre
             // vidéo/capture ne doit pas colorer le guide des cotes.
             layers: layersForPanel(activeLayers.layers, activeSrcKey),
             activeLayerId: activeLayers.activeLayerId,
-            // Œil : sélectionne le calque de la cote et place la vidéo au moment de la mesure.
+            // Isole le calque : seul lui reste visible (on peut ensuite en réafficher
+            // d'autres depuis la liste des calques pour comparer).
             onShowCote: (layerId: string, time: number) => {
+              const ids = layersForPanel(activeLayers.layers, activeSrcKey).map(l => l.id);
+              activeLayers.layerActions.onSetAllVisible(ids.filter(id => id !== layerId), false);
+              activeLayers.layerActions.onSetAllVisible([layerId], true);
               activeLayers.setActiveLayerId(layerId);
               seekActivePane(time);
             },

@@ -51,14 +51,16 @@ function medianFrame(frames: PoseFrame[], value: (f: PoseFrame) => number): Pose
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-export function pickCoteFrames(frames: PoseFrame[], discipline: Discipline, color = '#22d3ee'): CotePick[] {
+/** `colors` : une couleur par cote, attribuées dans l'ordre (cyclées si besoin). */
+export function pickCoteFrames(frames: PoseFrame[], discipline: Discipline, colors: string[] = ['#22d3ee']): CotePick[] {
   if (!frames.length) return [];
   const bottom = frames.reduce((a, b) => (kneeAngle(b) > kneeAngle(a) ? b : a));
   const top    = frames.reduce((a, b) => (kneeAngle(b) < kneeAngle(a) ? b : a));
 
-  return REFERENCE_ROWS.flatMap(row => {
+  const rows = REFERENCE_ROWS.filter(row => COTE_SPECS[row.key] && !row.isCheck && getRange(row, discipline));
+  return rows.map((row, i) => {
     const spec = COTE_SPECS[row.key];
-    if (!spec || row.isCheck || !getRange(row, discipline)) return [];
+    const color = colors[i % colors.length];
     const f = spec.moment === 'bottom' ? bottom
             : spec.moment === 'top'    ? top
             : medianFrame(frames, fr => measure(fr, spec));
@@ -66,6 +68,6 @@ export function pickCoteFrames(frames: PoseFrame[], discipline: Discipline, colo
     const el: AngleElement | HVAngleElement = 'line' in spec
       ? { type: 'hv-angle', id: uid(), p1: f.points[spec.line[0]], p2: f.points[spec.line[1]], mode: 'h', angle, color, strokeWidth: 2 }
       : { type: 'angle', id: uid(), p0: f.points[spec.joints[0]], p1: f.points[spec.joints[1]], p2: f.points[spec.joints[2]], angle, color, strokeWidth: 2 };
-    return [{ key: row.key, t: f.t, el }];
+    return { key: row.key, t: f.t, el };
   });
 }

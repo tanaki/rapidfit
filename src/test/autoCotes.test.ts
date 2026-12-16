@@ -50,6 +50,11 @@ describe('pickCoteFrames', () => {
     expect(keys).toContain('kneeExtension');
   });
 
+  it('donne une couleur différente à chaque calque', () => {
+    const colors = pickCoteFrames(frames, 'route', ['#a', '#b', '#c', '#d', '#e', '#f', '#g']).map(p => p.el.color);
+    expect(new Set(colors).size).toBe(colors.length);
+  });
+
   it('ne renvoie rien sans frames', () => {
     expect(pickCoteFrames([], 'route')).toEqual([]);
   });
