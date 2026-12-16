@@ -24,7 +24,8 @@
     "trajectory": "Trace a trajectory",
     "undo": "Undo (Ctrl+Z)",
     "redo": "Redo (Ctrl+Y)",
-    "clear": "Clear active layer"
+    "clear": "Clear active layer",
+    "autoCotes": "Auto-measure angles (AI) — on ~3 s of video from the current position"
   },
   "recording": {
     "live": "📷 Live",
@@ -47,6 +48,8 @@
   "layers": {
     "title": "Layers",
     "newLayer": "New layer",
+    "hideAll": "Hide all layers",
+    "showAll": "Show all layers",
     "hide": "Hide",
     "show": "Show",
     "unlock": "Unlock",
@@ -57,10 +60,7 @@
     "opacity": "Opacity",
     "default": "Layer {{n}}",
     "initialA": "Layer 1",
-    "initialB": "Layer B-1",
-    "setCue": "Pin current timecode",
-    "removeCue": "Remove cue point",
-    "seekToCue": "Jump to this timecode"
+    "initialB": "Layer B-1"
   },
   "video": {
     "noSource": "No source",
@@ -197,7 +197,15 @@
     "s6_cote_5": "Angle",
     "s7_title": "Captures",
     "savedToSession": "Copy saved to the session folder (reports/{{name}})",
-    "saveToSessionFailed": "Could not save the PDF to the session folder"
+    "saveToSessionFailed": "Could not save the PDF to the session folder",
+    "recapTitle": "Measurement summary — before / after",
+    "recapBefore": "Before",
+    "recapAfter": "After",
+    "recapCote": "Measurement",
+    "recapRange": "Range",
+    "recapNone": "— None —",
+    "recapHint": "Captures generated automatically on export, one per measuring moment (foot at the bottom of the stroke first), with the measurement table.",
+    "recapNoVideo": "No analysed video: run the AI analysis or link a layer to a measurement on a video."
   },
   "session": {
     "newSession": "+ New session",
@@ -252,7 +260,8 @@
     "shoulderAngle": "Shoulder angle",
     "shoulderAngleNote": "Endurance · competition: <85°",
     "elbowAngle": "Elbow angle",
-    "tibialAlignment": "Tibial tuberosity alignment"
+    "tibialAlignment": "Tibial tuberosity alignment",
+    "showCote": "Go to the moment of the measurement"
   },
   "update": {
     "errorTitle": "Update error",
@@ -716,5 +725,12 @@
     "confirmDelete": "Delete?",
     "yes": "Yes",
     "no": "No"
+  },
+  "autoCotes": {
+    "done": "{{count}} angles measured automatically — 👁 in the guide shows each moment",
+    "noSession": "Open a session to analyse the angles",
+    "noVideo": "Pick a recorded side-view video to analyse the angles",
+    "noPose": "Rider not detected in the video — film from the side, full body",
+    "error": "Analysis unavailable (AI engine not loaded) — try again"
   }
 }

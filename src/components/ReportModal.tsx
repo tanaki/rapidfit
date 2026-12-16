@@ -1,7 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEscapeKey } from '../hooks/useEscapeKey';
-import type { Capture, Client, Session, ReportData, CompanySettings } from '../types';
+import type { Capture, Client, Session, ReportData, CompanySettings, Layer, Recording } from '../types';
+import { coteLayersByVideo } from '../utils/reportCotes';
+import { mediaLabel } from '../utils/formatDate';
 import { DEFAULT_REPORT } from '../types';
 import { generatePDF, savePdfToSession } from '../utils/reportPdf';
 import { formatDateFR } from '../utils/formatDate';
@@ -17,6 +19,8 @@ interface Props {
   onClose: () => void;
   onSave: (data: ReportData) => void | Promise<void>;
   onUpdateClient?: (updates: Partial<Pick<Client, 'weight' | 'height'>>) => Promise<void>;
+  /** Récap auto des cotes : calques des deux panes + vidéos de la session. */
+  cotesRecap?: { layers: Layer[]; recordings: Recording[]; recordingLabels: Record<string, string> };
 }
 
 function migrate(raw: Partial<ReportData> & { selectedCaptureIds?: string[] }): ReportData {
@@ -28,11 +32,17 @@ function migrate(raw: Partial<ReportData> & { selectedCaptureIds?: string[] }): 
   return base;
 }
 
-export function ReportModal({ captures, captureLabels, client, session, company, initialData, onClose, onSave, onUpdateClient }: Props) {
+export function ReportModal({ captures, captureLabels, client, session, company, initialData, onClose, onSave, onUpdateClient, cotesRecap }: Props) {
   const { t } = useTranslation();
 
   const [data, setData]           = useState<ReportData>(() => migrate(initialData ?? DEFAULT_REPORT));
   const [exporting, setExporting] = useState(false);
+
+  // Vidéos analysées (calques liés à une cote) — par défaut : la 1re = avant, la dernière = après.
+  const analyzed = (cotesRecap?.recordings ?? []).filter(r => coteLayersByVideo(cotesRecap!.layers).has(r.name))
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const recapBefore = data.recapBefore ?? analyzed[0]?.name ?? '';
+  const recapAfter  = data.recapAfter ?? (analyzed.length > 1 ? analyzed[analyzed.length - 1].name : '');
   const [localWeight, setLocalWeight] = useState(String(client?.weight ?? ''));
   const [localHeight, setLocalHeight] = useState(String(client?.height ?? ''));
 
@@ -146,7 +156,7 @@ export function ReportModal({ captures, captureLabels, client, session, company,
     setExportNotice(null);
     void doSave();
     try {
-      const pdf = await generatePDF(data, captures, client, session, company, captureLabels);
+      const pdf = await generatePDF({ ...data, recapBefore, recapAfter }, captures, client, session, company, captureLabels, cotesRecap);
       if (session?.folderPath) {
         const dest = await savePdfToSession(pdf, session.folderPath);
         if (dest) {
@@ -459,6 +469,29 @@ export function ReportModal({ captures, captureLabels, client, session, company,
                   onToggle={handleCapture} onMoveAll={handleMoveAll} />
               </div>
             )}
+            {/* Récap auto des cotes : captures générées depuis les calques liés, avant / après */}
+            <div className="mt-4 pt-4 border-t border-[#22223b]">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('report.recapTitle')}</h4>
+              {analyzed.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">{t('report.recapNoVideo')}</p>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-500 mb-3">{t('report.recapHint')}</p>
+                  <div className="flex gap-4">
+                    {([['recapBefore', recapBefore], ['recapAfter', recapAfter]] as const).map(([key, value]) => (
+                      <label key={key} className="flex-1 text-xs text-slate-400">
+                        {t(`report.${key}`)}
+                        <select value={value} onChange={e => setData(d => ({ ...d, [key]: e.target.value }))}
+                          className="mt-1 w-full bg-[#22223b] border border-[#3d3d5c] rounded px-2 py-1 text-sm text-slate-100 outline-none focus:border-indigo-500">
+                          <option value="">{t('report.recapNone')}</option>
+                          {analyzed.map(r => <option key={r.id} value={r.name}>{mediaLabel(cotesRecap!.recordingLabels, r)}</option>)}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </Accordion>
 
         </div>
@@ -476,10 +509,12 @@ export function ReportModal({ captures, captureLabels, client, session, company,
             </span>
           )}
           <button onClick={handleExport} disabled={exporting}
-            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-lg transition-colors">
-            {exporting
-              ? <><span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />{t('report.generating')}</>
-              : t('report.export')}
+            className="grid px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-lg transition-colors">
+            {/* Les 2 libellés occupent la même cellule : le bouton garde la largeur du plus long. */}
+            <span className={`col-start-1 row-start-1 ${exporting ? 'invisible' : ''}`}>{t('report.export')}</span>
+            <span className={`col-start-1 row-start-1 flex items-center justify-center gap-2 ${exporting ? '' : 'invisible'}`}>
+              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />{t('report.generating')}
+            </span>
           </button>
         </div>
       </div>

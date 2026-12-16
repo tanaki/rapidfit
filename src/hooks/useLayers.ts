@@ -66,9 +66,19 @@ export function useLayers(initialName = 'Calque 1') {
     setActiveLayerId(newLayer.id);
   }, [layers]);
 
-  const setCueTime = useCallback((layerId: string, time: number | undefined) => {
-    setLayers(prev => prev.map(l => l.id === layerId ? { ...l, cueTime: time } : l));
-  }, []);
+  /** Analyse auto : un calque par cote (angle + timing), en une seule étape d'annulation.
+   *  Les anciens calques liés à ces cotes sur la même source sont seulement déliés
+   *  (leur contenu est conservé). */
+  const addCoteLayers = useCallback((items: { name: string; coteKey: string; cueTime: number; el: AnnotationElement }[], sourceKey?: string, refSize?: { w: number; h: number }) => {
+    if (!items.length) return;
+    const keys = new Set(items.map(i => i.coteKey));
+    const created = items.map(i => ({ ...makeLayer(i.name), elements: [i.el], coteKey: i.coteKey, cueTime: i.cueTime, sourceKey, refSize }));
+    updateLayers(prev => [
+      ...prev.map(l => (l.coteKey && keys.has(l.coteKey) && layerMatchesSource(l, sourceKey ?? null) ? { ...l, coteKey: undefined } : l)),
+      ...created,
+    ]);
+    setActiveLayerId(created[0].id);
+  }, [updateLayers]);
 
   /** Crée un calque nommé vide ; retourne l'id du calque.
    *  Si `name` contient `{n}`, il est remplacé par le prochain numéro libre. */
@@ -148,12 +158,16 @@ export function useLayers(initialName = 'Calque 1') {
     },
     onToggleVisible: (id: string) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, visible: !l.visible } : l)),
+    /** Afficher/masquer d'un coup les calques listés (ceux de la source affichée). */
+    onSetAllVisible: (ids: string[], visible: boolean) =>
+      setLayers(prev => prev.map(l => ids.includes(l.id) ? { ...l, visible } : l)),
     onToggleLock: (id: string) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, locked: !l.locked } : l)),
     onRename: (id: string, name: string) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, name } : l)),
-    onLinkCote: (id: string, coteKey: string | null) =>
-      setLayers(prev => prev.map(l => l.id === id ? { ...l, coteKey: coteKey ?? undefined } : l)),
+    /** `at` : moment et taille de référence de la frame liée (pour le compte rendu). */
+    onLinkCote: (id: string, coteKey: string | null, at?: { cueTime?: number; refSize?: { w: number; h: number } }) =>
+      setLayers(prev => prev.map(l => l.id === id ? { ...l, coteKey: coteKey ?? undefined, ...at } : l)),
     onOpacity: (id: string, opacity: number) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, opacity } : l)),
     onMoveUp: (id: string) => {
@@ -179,7 +193,8 @@ export function useLayers(initialName = 'Calque 1') {
     if (sx === 1 && sy === 1) return;
     setLayers(prev => prev.map(l => {
       if (sourceKey !== undefined && !layerMatchesSource(l, sourceKey)) return l;
-      return { ...l, elements: l.elements.map(el => rescaleElement(el, sx, sy)) };
+      const refSize = l.refSize && { w: l.refSize.w * sx, h: l.refSize.h * sy };
+      return { ...l, refSize, elements: l.elements.map(el => rescaleElement(el, sx, sy)) };
     }));
   }, []);
 
@@ -194,7 +209,7 @@ export function useLayers(initialName = 'Calque 1') {
     layers, activeLayerId, setActiveLayerId,
     history, future,
     addElement, addElementOnNewLayer, addNamedLayer, eraseAt, updateElement, deleteElement, beginDrag,
-    undo, redo, clearActiveLayer, importLayers, rescaleElements, setCueTime,
+    undo, redo, clearActiveLayer, importLayers, rescaleElements, addCoteLayers,
     layerActions,
   };
 }

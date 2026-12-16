@@ -17,6 +17,7 @@ interface CotesProps {
   layers: Layer[];
   activeLayerId: string;
   onSelectCote: (key: string | null) => void;
+  onShowCote?: (layerId: string, time?: number) => void;
 }
 
 interface Props {
@@ -26,15 +27,13 @@ interface Props {
   onAdd: () => void;
   onDelete: (id: string) => void;
   onToggleVisible: (id: string) => void;
+  onSetAllVisible: (ids: string[], visible: boolean) => void;
   onToggleLock: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onOpacity: (id: string, opacity: number) => void;
   onMoveUp: (id: string) => void;
   onMoveDown: (id: string) => void;
   cotesProps?: CotesProps;
-  currentTime?: number;
-  onSetCueTime?: (id: string, time: number | undefined) => void;
-  onSeekToCue?: (t: number) => void;
 }
 
 const STATUS_BG: Record<AngleStatus, string> = {
@@ -49,7 +48,7 @@ const STATUS_DOT: Record<AngleStatus, string> = {
   error: 'bg-red-500',
 };
 
-function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: CotesProps) {
+function CotesSection({ discipline, layers, activeLayerId, onSelectCote, onShowCote }: CotesProps) {
   const { t } = useTranslation();
   const activeLayer = layers.find(l => l.id === activeLayerId);
   const activeCoteKey = activeLayer?.coteKey ?? null;
@@ -80,8 +79,11 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: Cotes
         {REFERENCE_ROWS.map(row => {
           const range = getRange(row, discipline);
           // Calque lié à cette cote (n'importe quel calque, pas juste l'actif)
-          const linkedLayer = layers.find(l => l.coteKey === row.key && l.visible !== false);
-          const measured = !row.isCheck && range ? getBestAngle(linkedLayer, range) : null;
+          // Masqué ou non : on garde la valeur et l'œil pour pouvoir naviguer entre
+          // cotes isolées (badge atténué si le calque est masqué).
+          const linkedLayer = layers.find(l => l.coteKey === row.key);
+          const hidden = linkedLayer?.visible === false;
+          const measured = !row.isCheck && range && linkedLayer ? getBestAngle({ ...linkedLayer, visible: true }, range) : null;
           // Mise en surbrillance : le calque actif est lié à cette cote
           const isActive = activeCoteKey === row.key;
 
@@ -116,6 +118,18 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: Cotes
 
                 {/* Plage de référence */}
                 <div className="shrink-0 flex items-center gap-1">
+                  {/* Œil : aller au moment où la cote a été mesurée (span : pas de bouton dans un bouton) */}
+                  {linkedLayer?.cueTime !== undefined && onShowCote && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      title={t('guide.showCote')}
+                      aria-label={t('guide.showCote')}
+                      onClick={e => { e.stopPropagation(); onShowCote(linkedLayer.id, linkedLayer.cueTime!); }}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); onShowCote(linkedLayer.id, linkedLayer.cueTime!); } }}
+                      className="text-xs w-5 h-5 flex items-center justify-center rounded hover:bg-[#3d3d5c] cursor-pointer"
+                    >👁</span>
+                  )}
                   {row.isCheck ? (
                     <span className="text-[9px] text-slate-600 italic">{t('guide.checkReminder')}</span>
                   ) : range ? (
@@ -130,7 +144,7 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: Cotes
 
               {/* Badge valeur mesurée — toujours visible si un calque est lié */}
               {measured && (
-                <div className={`mt-1 ml-3 inline-flex items-center gap-1 rounded px-1.5 py-0.5 border text-[10px] font-mono font-semibold ${STATUS_BG[measured.status]}`}>
+                <div className={`mt-1 ml-3 inline-flex items-center gap-1 rounded px-1.5 py-0.5 border text-[10px] font-mono font-semibold ${STATUS_BG[measured.status]} ${hidden ? 'opacity-40' : ''}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[measured.status]}`} />
                   {Math.round(measured.angle)}°
                   {linkedLayer && !isActive && (
@@ -166,22 +180,17 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: Cotes
   );
 }
 
-function fmtCue(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
-}
-
 export function LayerPanel({
   layers, activeLayerId,
-  onSelect, onAdd, onDelete, onToggleVisible, onToggleLock,
+  onSelect, onAdd, onDelete, onToggleVisible, onSetAllVisible, onToggleLock,
   onRename, onOpacity, onMoveUp, onMoveDown,
-  cotesProps, currentTime, onSetCueTime, onSeekToCue,
+  cotesProps,
 }: Props) {
   const { t } = useTranslation();
   const renameRef = useRef<string | null>(null);
 
   const reversed = [...layers].reverse();
+  const anyVisible = layers.some(l => l.visible);
 
   return (
     <aside className="flex flex-col bg-[#13131f] border-l border-[#22223b] w-56 min-w-[200px] overflow-hidden">
@@ -190,11 +199,20 @@ export function LayerPanel({
 
       <div className="flex items-center justify-between px-3 py-2 border-b border-[#22223b] shrink-0">
         <span className="text-sm font-semibold text-slate-300">{t('layers.title')}</span>
+        <div className="flex items-center gap-1">
+        {/* Tout afficher / tout masquer : masque tout si au moins un calque est visible */}
+        <button
+          onClick={() => onSetAllVisible(layers.map(l => l.id), !anyVisible)}
+          title={anyVisible ? t('layers.hideAll') : t('layers.showAll')}
+          aria-label={anyVisible ? t('layers.hideAll') : t('layers.showAll')}
+          className="w-6 h-6 rounded text-sm flex items-center justify-center hover:bg-[#3d3d5c]"
+        >{anyVisible ? '👁' : '🙈'}</button>
         <button
           onClick={onAdd}
           title={t('layers.newLayer')}
           className="w-6 h-6 rounded bg-indigo-600 text-white text-lg leading-none flex items-center justify-center hover:bg-indigo-500"
         >+</button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -262,33 +280,6 @@ export function LayerPanel({
                   <span className="text-[9px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded px-1.5 py-px truncate max-w-[120px]">
                     {t(`guide.${layer.coteKey}`)}
                   </span>
-                </div>
-              )}
-
-              {/* Cue point */}
-              {(layer.cueTime !== undefined || onSetCueTime) && (
-                <div className="mt-0.5 ml-10 flex items-center gap-1">
-                  {layer.cueTime !== undefined && (
-                    <button
-                      onClick={e => { e.stopPropagation(); onSeekToCue?.(layer.cueTime!); }}
-                      title={t('layers.seekToCue')}
-                      className="text-[9px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded px-1.5 py-px hover:bg-amber-500/30 transition-colors"
-                    >
-                      ◆ {fmtCue(layer.cueTime)}
-                    </button>
-                  )}
-                  {onSetCueTime && currentTime !== undefined && (
-                    <button
-                      onClick={e => {
-                        e.stopPropagation();
-                        onSetCueTime(layer.id, layer.cueTime !== undefined ? undefined : currentTime);
-                      }}
-                      title={layer.cueTime !== undefined ? t('layers.removeCue') : t('layers.setCue')}
-                      className="text-[9px] w-5 h-5 flex items-center justify-center rounded hover:bg-[#3d3d5c] text-slate-500 hover:text-amber-300 transition-colors"
-                    >
-                      {layer.cueTime !== undefined ? '✕' : '📍'}
-                    </button>
-                  )}
                 </div>
               )}
 

@@ -24,6 +24,10 @@ import { AppHeader } from './components/AppHeader';
 import { useStorage } from './hooks/useStorage';
 import { UpdateBanner } from './components/UpdateBanner';
 import { preloadPoseModel } from './utils/detectPose';
+import { pickCoteFrames, type PoseFrame } from './utils/autoCotes';
+
+/** Analyse auto : minimum de frames avec une pose détectée (≈ 1/4 de la fenêtre). */
+const AUTO_COTES_MIN_FRAMES = 15;
 import { useCompany } from './hooks/useCompany';
 import { sourceKeyOf, layersForCanvas, layersForPanel } from './utils/sourceScope';
 
@@ -357,6 +361,57 @@ export default function App() {
   // Keep source refs in sync for onNavigateToSource
   singleSourceRef.current = singleSource;
 
+  // ── Analyse auto des cotes (bouton IA) ─────────────────────────────────────
+  const [autoCotesProgress, setAutoCotesProgress] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  const seekActivePane = useCallback((time: number) => {
+    if (activePaneIsB) { paneRef1.current?.seekTo(time); setPlaybackTimeB(time); }
+    else               { paneRef0.current?.seekTo(time); setPlaybackTime(time); }
+  }, [activePaneIsB]);
+
+  const showCote = (layerId: string, time?: number) => {
+    const ids = layersForPanel(activeLayers.layers, activeSrcKey).map(l => l.id);
+    activeLayers.layerActions.onSetAllVisible(ids.filter(id => id !== layerId), false);
+    activeLayers.layerActions.onSetAllVisible([layerId], true);
+    activeLayers.setActiveLayerId(layerId);
+    if (time !== undefined) seekActivePane(time);
+  };
+
+  const handleAutoCotes = useCallback(async () => {
+    const discipline = sessions.activeSession?.discipline;
+    if (!discipline) { showToast(t('autoCotes.noSession')); return; }
+    const pane = (activePaneIsB ? paneRef1 : paneRef0).current;
+    setAutoCotesProgress(0);
+    let frames: PoseFrame[] | null;
+    try {
+      frames = (await pane?.scanPoses(setAutoCotesProgress)) ?? null;
+    } catch {
+      setAutoCotesProgress(null);
+      showToast(t('autoCotes.error'));
+      return;
+    }
+    setAutoCotesProgress(null);
+    if (!frames) { showToast(t('autoCotes.noVideo')); return; }
+    // Moins d'un quart des frames avec une pose : vidéo inexploitable.
+    // Une couleur par calque, comme à la main : on part de la couleur courante de la palette.
+    const start = Math.max(0, COLORS.indexOf(color));
+    const palette = COLORS.map((_, i) => COLORS[(start + i) % COLORS.length]);
+    const picks = frames.length >= AUTO_COTES_MIN_FRAMES ? pickCoteFrames(frames, discipline, palette) : [];
+    if (!picks.length) { showToast(t('autoCotes.noPose')); return; }
+    activeLayers.addCoteLayers(
+      picks.map(p => ({ name: t(`guide.${p.key}`), coteKey: p.key, cueTime: p.t, el: p.el })),
+      activeSrcKey ?? undefined,
+      pane?.getVideoRect() ?? undefined,
+    );
+    seekActivePane(picks[0].t);
+    showToast(t('autoCotes.done', { count: picks.length }));
+  }, [sessions.activeSession, activePaneIsB, activeLayers, activeSrcKey, seekActivePane, showToast, t, color]);
+
   // ── Shared annotation props factory ───────────────────────────────────────
   // `srcKey` : source active de la pane. Les annotations sont rattachées à leur
   // source (Cas B) → seules celles de la source active sont affichées/rescalées.
@@ -453,6 +508,12 @@ export default function App() {
     <div className="flex flex-col h-screen bg-[#0d0d14] text-slate-100 select-none overflow-hidden">
       <UpdateBanner />
 
+      {toast && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[3000] bg-[#1a1a2e]/95 border border-indigo-500/40 text-slate-200 text-xs rounded-lg px-4 py-2.5 shadow-2xl">
+          {toast}
+        </div>
+      )}
+
       <AppHeader
         sessionProps={{
           clients: sessions.clients,
@@ -491,6 +552,8 @@ export default function App() {
           canRedo={activeLayers.future.length > 0}
           skeletonFacing={skeletonFacing}
           onSkeletonFacing={setSkeletonFacing}
+          onAutoCotes={handleAutoCotes}
+          autoCotesProgress={autoCotesProgress}
         />
 
         <div className="flex-1 bg-black overflow-hidden flex flex-col">
@@ -604,26 +667,29 @@ export default function App() {
           activeLayerId={activeLayers.activeLayerId}
           onSelect={activeLayers.setActiveLayerId}
           {...activeLayers.layerActions}
-          currentTime={activePaneIsB ? playbackTimeB : playbackTime}
-          onSetCueTime={(id, time) => activeLayers.setCueTime(id, time)}
-          onSeekToCue={t => {
-            if (activePaneIsB) { paneRef1.current?.seekTo(t); setPlaybackTimeB(t); }
-            else               { paneRef0.current?.seekTo(t); setPlaybackTime(t);  }
-          }}
           cotesProps={sessions.activeSession ? {
             discipline: sessions.activeSession.discipline,
             // Uniquement les calques de la source affichée : un calque d'une autre
             // vidéo/capture ne doit pas colorer le guide des cotes.
             layers: layersForPanel(activeLayers.layers, activeSrcKey),
             activeLayerId: activeLayers.activeLayerId,
+            // Isole le calque : seul lui reste visible (on peut ensuite en réafficher
+            // d'autres depuis la liste des calques pour comparer).
+            onShowCote: showCote,
             onSelectCote: (key: string | null) => {
+              // Cote déjà mesurée : le clic sur la ligne navigue (comme l'œil) au lieu
+              // de relier le calque actif — évite d'écraser un calque par erreur.
+              const linked = layersForPanel(activeLayers.layers, activeSrcKey).find(l => l.coteKey === key);
+              if (linked) { showCote(linked.id, linked.cueTime); return; }
               const id = activeLayers.activeLayerId;
-              if (!id) return;
-              // Toggle : si déjà lié à cette cote → délier
-              const already = activeLayers.layers.find(l => l.id === id)?.coteKey === key;
-              const newKey = already ? null : key;
-              activeLayers.layerActions.onLinkCote(id, newKey);
-              if (newKey) activeLayers.layerActions.onRename(id, t(`guide.${newKey}`));
+              if (!id || !key) return;
+              // Moment + taille de référence : le compte rendu pourra redessiner ce calque sur sa frame.
+              const onVideo = activeSrcKey?.startsWith('rec:');
+              activeLayers.layerActions.onLinkCote(id, key, onVideo ? {
+                cueTime: activePaneIsB ? playbackTimeB : playbackTime,
+                refSize: (activePaneIsB ? paneRef1 : paneRef0).current?.getVideoRect() ?? undefined,
+              } : undefined);
+              activeLayers.layerActions.onRename(id, t(`guide.${key}`));
             },
           } : undefined}
         />
@@ -729,6 +795,11 @@ export default function App() {
           onClose={() => setShowReport(false)}
           onUpdateClient={appSession.handleReportUpdateClient}
           onSave={appSession.handleReportSave}
+          cotesRecap={{
+            layers: [...singleLayers.layers, ...paneLayers1.layers],
+            recordings: media.recordings,
+            recordingLabels: media.recordingLabels,
+          }}
         />
       )}
 

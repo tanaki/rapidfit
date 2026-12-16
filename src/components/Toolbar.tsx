@@ -25,13 +25,28 @@ interface Props {
   canRedo: boolean;
   skeletonFacing: 'left' | 'right';
   onSkeletonFacing: (f: 'left' | 'right') => void;
+  /** Analyse auto des cotes (IA) ; `autoCotesProgress` 0..1 pendant l'analyse, null sinon. */
+  onAutoCotes?: () => void;
+  autoCotesProgress?: number | null;
 }
+
+// Cycliste articulé de profil (sans roues) — outil squelette et bouton IA.
+const CyclistPaths = () => (
+  <>
+    <circle cx="16" cy="3.2" r="1.8" />
+    <path d="M14.2 5.8 L6.5 10.5 L10.5 15.5 L9 21.5 M14.2 5.8 L18 10 L20 11.5" />
+    <g fill="currentColor" stroke="none">
+      <circle cx="14.2" cy="5.8" r="1.1" /><circle cx="6.5" cy="10.5" r="1.1" />
+      <circle cx="10.5" cy="15.5" r="1.1" /><circle cx="18" cy="10" r="1.1" />
+    </g>
+  </>
+);
 
 export function Toolbar({
   tool, color,
   onTool, onColor,
   onUndo, onRedo, canUndo, canRedo,
-  skeletonFacing, onSkeletonFacing,
+  skeletonFacing, onSkeletonFacing, onAutoCotes, autoCotesProgress = null,
 }: Props) {
   const { t } = useTranslation();
 
@@ -60,14 +75,8 @@ export function Toolbar({
       id: 'skeleton',
       label: t('toolbar.skeleton', 'Squelette cycliste'),
       icon: (
-        // Cycliste articulé de profil (sans roues)
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="16" cy="3.2" r="1.8" />
-          <path d="M14.2 5.8 L6.5 10.5 L10.5 15.5 L9 21.5 M14.2 5.8 L18 10 L20 11.5" />
-          <g fill="currentColor" stroke="none">
-            <circle cx="14.2" cy="5.8" r="1.1" /><circle cx="6.5" cy="10.5" r="1.1" />
-            <circle cx="10.5" cy="15.5" r="1.1" /><circle cx="18" cy="10" r="1.1" />
-          </g>
+          <CyclistPaths />
         </svg>
       ),
     },
@@ -122,6 +131,29 @@ export function Toolbar({
               title={t('toolbar.skeletonLeft', 'Cycliste vers la gauche')}
             >←</button>
           </div>
+        </>
+      )}
+
+      {onAutoCotes && (
+        <>
+          <div className="w-8 border-t border-[#22223b]" />
+          <button
+            onClick={onAutoCotes}
+            disabled={autoCotesProgress !== null}
+            title={t('toolbar.autoCotes')}
+            aria-label={t('toolbar.autoCotes')}
+            className="w-10 h-10 rounded-lg bg-[#22223b] text-slate-300 hover:bg-[#2d2d48] disabled:cursor-wait flex items-center justify-center"
+          >
+            {autoCotesProgress !== null ? (
+              <span className="text-[10px] font-mono text-amber-300">{Math.round(autoCotesProgress * 100)}%</span>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <CyclistPaths />
+                {/* Étoile magique */}
+                <path d="M4 0.8 L5 3 L7.2 4 L5 5 L4 7.2 L3 5 L0.8 4 L3 3 Z" fill="#fbbf24" stroke="none" />
+              </svg>
+            )}
+          </button>
         </>
       )}
 

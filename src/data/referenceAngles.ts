@@ -142,13 +142,15 @@ export function getBestAngle(layer: Layer | undefined, range: ReferenceRange | n
   return { angle: best.angle, color: best.color, status: getStatus(best.angle, range) };
 }
 
-/** Cotes ayant une valeur mesurée (calque lié visible + angle), dans l'ordre du guide —
- *  exactement les badges affichés dans le panneau de droite. */
+/** Cotes ayant une valeur mesurée (calque lié + angle, masqué ou non), dans l'ordre du
+ *  guide — exactement les badges affichés dans le panneau de droite. `layers` doit déjà
+ *  être restreint à la source affichée. */
 export function measuredCotes(layers: Layer[], discipline: Discipline) {
   return REFERENCE_ROWS.flatMap(row => {
     const range = getRange(row, discipline);
     if (row.isCheck || !range) return [];
-    const m = getBestAngle(layers.find(l => l.coteKey === row.key && l.visible !== false), range);
+    const linked = layers.find(l => l.coteKey === row.key);
+    const m = getBestAngle(linked && { ...linked, visible: true }, range);
     return m ? [{ key: row.key, range, angle: m.angle, status: m.status }] : [];
   });
 }
