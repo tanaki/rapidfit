@@ -14,6 +14,7 @@ dist-electron
 release
 build/icon-*.png
 build/icon.iconset
+public/mediapipe
 *.local
 
 # Editor directories and files

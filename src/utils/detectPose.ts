@@ -7,7 +7,7 @@
  */
 
 import { PoseLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
-import { POSE_MODEL_URLS } from '../types/pose';
+import { getAppAssetUrl } from './reportPdf';
 import { landmarksToSkeleton, type NormalizedLandmark } from './poseMapping';
 import type { Point, SkeletonKey } from '../types';
 
@@ -15,11 +15,16 @@ let visionPromise: Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTa
 let landmarker: PoseLandmarker | null = null;
 let landmarkerPromise: Promise<PoseLandmarker> | null = null;
 
+/** Modèle et wasm embarqués dans l'app (public/mediapipe) → détection hors ligne. */
+async function assetBase(): Promise<string> {
+  // Electron packagé (file://) : fetch impossible, on passe par le serveur de fichiers local.
+  if (window.location.protocol === 'file:') return getAppAssetUrl('mediapipe');
+  return `${window.location.origin}${import.meta.env.BASE_URL}mediapipe`;
+}
+
 async function getVision() {
   if (!visionPromise) {
-    visionPromise = FilesetResolver.forVisionTasks(
-      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm',
-    );
+    visionPromise = assetBase().then(base => FilesetResolver.forVisionTasks(`${base}/wasm`));
   }
   return visionPromise;
 }
@@ -30,7 +35,7 @@ async function getLandmarker(): Promise<PoseLandmarker> {
   landmarkerPromise = (async () => {
     const vision = await getVision();
     const lm = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: POSE_MODEL_URLS.heavy, delegate: 'GPU' },
+      baseOptions: { modelAssetPath: `${await assetBase()}/pose_landmarker_heavy.task`, delegate: 'GPU' },
       runningMode: 'IMAGE',
       numPoses: 1,
       minPoseDetectionConfidence: 0.3,
@@ -38,7 +43,14 @@ async function getLandmarker(): Promise<PoseLandmarker> {
     landmarker = lm;
     return lm;
   })();
+  // Un échec (GPU, fichier manquant) ne doit pas bloquer les essais suivants.
+  landmarkerPromise.catch(() => { landmarkerPromise = null; visionPromise = null; });
   return landmarkerPromise;
+}
+
+/** Charge le modèle en tâche de fond au démarrage pour que le 1er clic soit instantané. */
+export function preloadPoseModel(): void {
+  getLandmarker().catch(() => { /* réessayé au premier clic */ });
 }
 
 export interface DetectPoseResult {
@@ -47,17 +59,19 @@ export interface DetectPoseResult {
 }
 
 /**
- * Run a single pose detection on the current video frame.
+ * Run a single pose detection on the current video frame or image.
  * Returns skeleton joint positions in video-native pixel coordinates,
  * or null if no pose is detected.
  */
 export async function detectPose(
-  video: HTMLVideoElement,
+  media: HTMLVideoElement | HTMLImageElement,
 ): Promise<DetectPoseResult | null> {
-  if (!video.videoWidth || !video.videoHeight) return null;
+  const w = media instanceof HTMLVideoElement ? media.videoWidth : media.naturalWidth;
+  const h = media instanceof HTMLVideoElement ? media.videoHeight : media.naturalHeight;
+  if (!w || !h) return null;
   const lm = await getLandmarker();
-  const result = lm.detect(video);
+  const result = lm.detect(media);
   if (!result.landmarks || result.landmarks.length === 0) return null;
   const landmarks = result.landmarks[0] as NormalizedLandmark[];
-  return landmarksToSkeleton(landmarks, video.videoWidth, video.videoHeight, 'auto');
+  return landmarksToSkeleton(landmarks, w, h, 'auto');
 }

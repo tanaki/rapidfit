@@ -28,6 +28,7 @@ const MIME: Record<string, string> = {
   '.png': 'image/png',   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.gif': 'image/gif', '.webm': 'video/webm',
   '.mp4': 'video/mp4',   '.mov': 'video/quicktime',
+  '.js': 'text/javascript', '.wasm': 'application/wasm',
 };
 
 let fileServerPort = 0;

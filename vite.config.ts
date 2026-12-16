@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import electron from 'vite-plugin-electron';
 import renderer from 'vite-plugin-electron-renderer';
 import { readFileSync } from 'fs';
+import { ensurePoseAssets } from './scripts/pose-assets.mjs';
 
 const isElectron = process.env.ELECTRON === 'true';
 const { version } = JSON.parse(readFileSync('./package.json', 'utf-8'));
@@ -10,6 +11,8 @@ const { version } = JSON.parse(readFileSync('./package.json', 'utf-8'));
 export default defineConfig({
   plugins: [
     react(),
+    // Détection de pose hors ligne : wasm + modèle copiés dans public/mediapipe
+    { name: 'pose-assets', buildStart: () => (process.env.VITEST ? undefined : ensurePoseAssets()) },
     ...(isElectron
       ? [
           electron([

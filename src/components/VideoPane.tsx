@@ -15,6 +15,10 @@ import { useTracking, applyTrackingToSkeleton, TRACKING_JOINTS, FREE_COLORS } fr
 import { TrackingOverlay } from './TrackingOverlay';
 import { TrajectoryCanvas } from './TrajectoryCanvas';
 import { detectPose } from '../utils/detectPose';
+import { snapToDetectedPose } from '../utils/poseMapping';
+
+/** Distance max (fraction de l'image) entre le clic et la hanche détectée pour recaler. */
+const SNAP_MAX_DIST = 0.15;
 
 interface Props {
   source: PaneSource;
@@ -68,7 +72,6 @@ export interface VideoPaneHandle {
   seekTo: (time: number) => void;
   getTime: () => number;
   getVideoRect: () => { w: number; h: number } | null;
-  autoDetectSkeleton: () => Promise<'ok' | 'nopose' | 'error'>;
   isPaused: () => boolean;
   togglePlay: () => void;
 }
@@ -151,46 +154,35 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
     trajectoryHistoryRef, lostJointsRef, jointConfidenceRef, definitiveLostRef,
   } = useTracking({ videoRef, onUpdateSkeleton });
 
-  // ── Single-shot pose detection (skeleton tool) ────────────────────────
-  const handleDetectPose = useCallback(async (): Promise<Record<string, Point> | null> => {
-    const video = videoRef.current;
-    if (!video) return null;
-    if (!video.paused) video.pause();
-    const result = await detectPose(video);
+  // ── Détection de pose ponctuelle (outil squelette) ────────────────────
+  const handleDetectPose = useCallback(async (): Promise<Record<SkeletonKey, Point> | null> => {
+    const el = source.type === 'image' ? imageRef.current : videoRef.current;
+    if (!el) return null;
+    if (el instanceof HTMLVideoElement && !el.paused) el.pause();
+    const result = await detectPose(el);
     if (!result) return null;
-    const worldPoints: Record<string, Point> = {};
+    const worldPoints = {} as Record<SkeletonKey, Point>;
     for (const [k, pt] of Object.entries(result.points) as [SkeletonKey, Point][]) {
       worldPoints[k] = naturalToWorld(pt.x, pt.y);
     }
     return worldPoints;
-  }, [naturalToWorld]);
+  }, [naturalToWorld, source.type]);
 
-  // Option "détection auto" : cale le squelette actif sur la pose détectée
-  // (ou en crée un). Robuste — jamais d'échec silencieux.
-  //   'ok'     : pose détectée et appliquée
-  //   'nopose' : aucune pose trouvée sur la frame
-  //   'error'  : IA indisponible (MediaPipe / réseau / GPU)
-  const autoDetectSkeleton = useCallback(async (): Promise<'ok' | 'nopose' | 'error'> => {
-    const ap = annotationPropsRef.current;
-    if (!ap) return 'error';
-    let points: Record<string, Point> | null;
-    try {
-      points = await handleDetectPose();
-    } catch {
-      return 'error';
-    }
-    if (!points) return 'nopose';
-    const skPoints = points as Record<SkeletonKey, Point>; // 8 joints garantis (SIDE_MAP)
-    const layer = ap.layers.find(l => l.id === ap.activeLayerId);
-    const sk = layer?.elements.find(e => e.type === 'skeleton') as SkeletonElement | undefined;
-    if (sk) {
-      ap.onUpdateElement(ap.activeLayerId, { ...sk, points: skPoints });
-    } else {
-      ap.onAddElement(ap.activeLayerId, {
-        type: 'skeleton', id: uid(), color: ap.color, strokeWidth: ap.strokeWidth, points: skPoints,
-      });
-    }
-    return 'ok';
+  // Outil squelette : le clic pose aussitôt un squelette modèle, puis on le recale
+  // sur la pose détectée (hors ligne). La hanche reste là où l'on a cliqué. Si
+  // rien n'est détecté près du clic, le modèle reste en place.
+  const handleAddElement = useCallback((layerId: string, el: AnnotationElement) => {
+    annotationPropsRef.current?.onAddElement(layerId, el);
+    if (el.type !== 'skeleton') return;
+    handleDetectPose().then(points => {
+      const vr = videoRectRef2.current;
+      const ap = annotationPropsRef.current;
+      const layer = ap?.layers.find(l => l.elements.some(e => e.id === el.id));
+      const cur = layer?.elements.find(e => e.id === el.id) as SkeletonElement | undefined;
+      if (!points || !vr || !ap || !layer || !cur) return;
+      const snapped = snapToDetectedPose(cur.points.hip, points, SNAP_MAX_DIST * Math.max(vr.w, vr.h));
+      if (snapped) ap.onUpdateElement(layer.id, { ...cur, points: snapped });
+    }).catch(() => { /* IA indisponible : on garde le squelette modèle */ });
   }, [handleDetectPose]);
 
   // Démarre le tracking en extrayant les positions du squelette actif
@@ -485,7 +477,6 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
     },
     getTime()    { return videoRef.current?.currentTime ?? 0; },
     getVideoRect() { const vr = videoRectRef2.current; return vr ? { w: vr.w, h: vr.h } : null; },
-    autoDetectSkeleton() { return autoDetectSkeleton(); },
     isPaused()   { return videoRef.current?.paused ?? true; },
     togglePlay() { const v = videoRef.current; if (!v) return; v.paused ? v.play() : v.pause(); },
   }));
@@ -539,7 +530,7 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
           filled={annotationProps.filled}
           zoom={zoomState.zoom}
           pan={zoomState.pan}
-          onAddElement={annotationProps.onAddElement}
+          onAddElement={handleAddElement}
           onEraseAt={annotationProps.onEraseAt}
           onUpdateElement={annotationProps.onUpdateElement}
           onDeleteElement={annotationProps.onDeleteElement}

@@ -24,8 +24,7 @@
     "trajectory": "Tracer une trajectoire",
     "undo": "Annuler (Ctrl+Z)",
     "redo": "Rétablir (Ctrl+Y)",
-    "clear": "Effacer le calque actif",
-    "autoPose": "Détecter la pose auto (IA)"
+    "clear": "Effacer le calque actif"
   },
   "recording": {
     "live": "📷 Live",
@@ -717,9 +716,5 @@
     "confirmDelete": "Supprimer ?",
     "yes": "Oui",
     "no": "Non"
-  },
-  "skeleton": {
-    "noPose": "Aucune pose détectée sur cette image",
-    "poseError": "Détection de pose indisponible (vidéo requise / réessayez)"
   }
 }

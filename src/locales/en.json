@@ -24,8 +24,7 @@
     "trajectory": "Trace a trajectory",
     "undo": "Undo (Ctrl+Z)",
     "redo": "Redo (Ctrl+Y)",
-    "clear": "Clear active layer",
-    "autoPose": "Auto-detect pose (AI)"
+    "clear": "Clear active layer"
   },
   "recording": {
     "live": "📷 Live",
@@ -717,9 +716,5 @@
     "confirmDelete": "Delete?",
     "yes": "Yes",
     "no": "No"
-  },
-  "skeleton": {
-    "noPose": "No pose detected in this frame",
-    "poseError": "Pose detection unavailable (video required / try again)"
   }
 }

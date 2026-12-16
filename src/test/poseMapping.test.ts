@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { landmarksToSkeleton, type NormalizedLandmark } from '../utils/poseMapping';
+import { landmarksToSkeleton, snapToDetectedPose, type NormalizedLandmark } from '../utils/poseMapping';
 import { SKELETON_KEYS } from '../types';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -145,5 +145,21 @@ describe('landmarksToSkeleton — coordinate scaling', () => {
       expect(pt.x).toBe(960);
       expect(pt.y).toBe(540);
     }
+  });
+});
+
+describe('snapToDetectedPose', () => {
+  const detected = Object.fromEntries(SKELETON_KEYS.map((k, i) => [k, { x: 100 + i * 10, y: 200 + i * 10 }])) as Record<(typeof SKELETON_KEYS)[number], { x: number; y: number }>;
+
+  it('garde la hanche cliquée et prend les autres points détectés', () => {
+    const click = { x: detected.hip.x + 5, y: detected.hip.y - 5 };
+    const out = snapToDetectedPose(click, detected, 50);
+    expect(out?.hip).toEqual(click);
+    expect(out?.knee).toEqual(detected.knee);
+    expect(out?.head).toEqual(detected.head);
+  });
+
+  it('refuse le recalage si la hanche détectée est loin du clic', () => {
+    expect(snapToDetectedPose({ x: detected.hip.x + 100, y: detected.hip.y }, detected, 50)).toBeNull();
   });
 });

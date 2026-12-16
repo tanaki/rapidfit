@@ -67,3 +67,17 @@ export function landmarksToSkeleton(
 
   return { points, side };
 }
+
+/**
+ * Recale un squelette sur la pose détectée en gardant la hanche cliquée.
+ * Renvoie null si la hanche détectée est trop loin du clic (autre personne,
+ * fausse détection) : on garde alors le squelette modèle.
+ */
+export function snapToDetectedPose(
+  clickHip: Point,
+  detected: Record<SkeletonKey, Point>,
+  maxDist: number,
+): Record<SkeletonKey, Point> | null {
+  if (Math.hypot(detected.hip.x - clickHip.x, detected.hip.y - clickHip.y) > maxDist) return null;
+  return { ...detected, hip: clickHip };
+}
