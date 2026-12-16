@@ -93,3 +93,19 @@ describe('SourceSelector — suit le renommage du panneau Médias', () => {
     expect(texts).toContain('Pédalage');
   });
 });
+
+describe('CaptureSlot (compte rendu) — nom des captures', () => {
+  it('affiche le nom renommé, sinon le nom de fichier formaté', async () => {
+    const { render } = await import('@testing-library/react');
+    const { createElement } = await import('react');
+    const { CaptureSlot } = await import('../components/report/ReportWidgets');
+    const a = { id: 'a.png', name: 'a.png', url: '', createdAt: new Date() };
+    const b = { id: 'Capture_A_2024-01-05_14h30m00.png', name: 'Capture_A_2024-01-05_14h30m00.png', url: '', createdAt: new Date() };
+    const { container } = render(createElement(CaptureSlot, {
+      label: 'Avant', selected: ['a.png'], all: [a, b], labels: { 'a.png': 'Profil droit' },
+      onToggle: () => {}, onMoveAll: () => {},
+    }));
+    const names = Array.from(container.querySelectorAll('span[title]')).map(s => s.textContent);
+    expect(names).toEqual(['Profil droit', 'Capture_A · 05/01/2024 14:30']); // sélectionnée, puis disponible
+  });
+});

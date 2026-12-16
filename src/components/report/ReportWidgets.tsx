@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Capture } from '../../types';
+import { mediaLabel } from '../../utils/formatDate';
 
 // ── Accordion ─────────────────────────────────────────────────────────────────
 
@@ -42,18 +43,19 @@ export function RadioGroup<T extends string>({ value, options, onChange }: {
 
 // ── CaptureSlot ───────────────────────────────────────────────────────────────
 
-function CaptureLightbox({ cap, onClose }: { cap: Capture; onClose: () => void }) {
+function CaptureLightbox({ cap, name, onClose }: { cap: Capture; name: string; onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 bg-black/80 flex items-center justify-center z-[9999] cursor-zoom-out"
+      className="fixed inset-0 bg-black/80 flex flex-col items-center justify-center z-[9999] cursor-zoom-out"
       onClick={onClose}
     >
       <img
         src={cap.url}
         alt={cap.name}
-        className="max-w-[90vw] max-h-[90vh] object-contain rounded-lg shadow-2xl"
+        className="max-w-[90vw] max-h-[85vh] object-contain rounded-lg shadow-2xl"
         onClick={e => e.stopPropagation()}
       />
+      <span className="absolute bottom-4 inset-x-0 text-center text-sm text-white">{name}</span>
       <button
         onClick={onClose}
         className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-full text-white text-lg"
@@ -62,8 +64,10 @@ function CaptureLightbox({ cap, onClose }: { cap: Capture; onClose: () => void }
   );
 }
 
-export function CaptureSlot({ label, selected, all, excluded = [], onToggle, onMoveAll }: {
+export function CaptureSlot({ label, selected, all, excluded = [], labels = {}, onToggle, onMoveAll }: {
   label: string;
+  /** Noms personnalisés (renommage du panneau Médias), indexés par id de capture. */
+  labels?: Record<string, string>;
   selected: string[];
   all: Capture[];
   excluded?: string[];
@@ -79,7 +83,7 @@ export function CaptureSlot({ label, selected, all, excluded = [], onToggle, onM
 
   return (
     <div className="flex-1 min-w-0">
-      {preview && <CaptureLightbox cap={preview} onClose={() => setPreview(null)} />}
+      {preview && <CaptureLightbox cap={preview} name={mediaLabel(labels, preview)} onClose={() => setPreview(null)} />}
 
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">{label}</span>
@@ -94,7 +98,8 @@ export function CaptureSlot({ label, selected, all, excluded = [], onToggle, onM
         {selectedCaps.length === 0 ? (
           <span className="text-[10px] text-slate-700 m-auto">{label}</span>
         ) : selectedCaps.map(cap => (
-          <div key={cap.id} className="relative rounded overflow-hidden border-2 border-indigo-500 w-24 aspect-video group">
+          <div key={cap.id} className="w-24 flex flex-col gap-0.5">
+          <div className="relative rounded overflow-hidden border-2 border-indigo-500 w-full aspect-video group">
             <img
               src={cap.url} alt={cap.name}
               className="w-full h-full object-cover cursor-zoom-in"
@@ -111,6 +116,8 @@ export function CaptureSlot({ label, selected, all, excluded = [], onToggle, onM
               className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500/80 rounded-full flex items-center justify-center text-[9px] text-white opacity-0 group-hover:opacity-100 transition-opacity"
             >✕</button>
           </div>
+          <span className="text-[9px] text-slate-300 truncate leading-tight" title={mediaLabel(labels, cap)}>{mediaLabel(labels, cap)}</span>
+          </div>
         ))}
       </div>
 
@@ -120,7 +127,8 @@ export function CaptureSlot({ label, selected, all, excluded = [], onToggle, onM
           <p className="text-[10px] text-slate-600 mb-1">Cliquer pour ajouter ici :</p>
           <div className="flex flex-wrap gap-1.5">
             {available.map(cap => (
-              <div key={cap.id} className="relative rounded overflow-hidden border border-[#3d3d5c] hover:border-indigo-400 w-20 aspect-video opacity-60 hover:opacity-100 transition-all group">
+              <div key={cap.id} className="w-20 flex flex-col gap-0.5 opacity-60 hover:opacity-100 transition-all">
+              <div className="relative rounded overflow-hidden border border-[#3d3d5c] hover:border-indigo-400 w-full aspect-video group">
                 <img
                   src={cap.url} alt={cap.name}
                   className="w-full h-full object-cover cursor-pointer"
@@ -136,6 +144,8 @@ export function CaptureSlot({ label, selected, all, excluded = [], onToggle, onM
                   title="Aperçu"
                   className="absolute bottom-0.5 right-0.5 w-4 h-4 bg-black/60 rounded flex items-center justify-center text-[9px] text-white opacity-0 group-hover:opacity-100 transition-opacity"
                 >🔍</button>
+              </div>
+              <span className="text-[9px] text-slate-400 truncate leading-tight" title={mediaLabel(labels, cap)}>{mediaLabel(labels, cap)}</span>
               </div>
             ))}
           </div>

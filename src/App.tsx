@@ -739,6 +739,7 @@ export default function App() {
       {showReport && (
         <ReportModal
           captures={media.captures}
+          captureLabels={media.captureLabels}
           client={sessions.activeClient}
           session={sessions.activeSession}
           company={company}
