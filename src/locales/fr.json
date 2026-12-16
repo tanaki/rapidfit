@@ -24,7 +24,8 @@
     "trajectory": "Tracer une trajectoire",
     "undo": "Annuler (Ctrl+Z)",
     "redo": "Rétablir (Ctrl+Y)",
-    "clear": "Effacer le calque actif"
+    "clear": "Effacer le calque actif",
+    "autoCotes": "Analyse auto des cotes (IA) — sur ~3 s de vidéo à partir de la position actuelle"
   },
   "recording": {
     "live": "📷 Live",
@@ -252,7 +253,8 @@
     "shoulderAngle": "Angle épaule",
     "shoulderAngleNote": "Endurance · compétition : <85°",
     "elbowAngle": "Angle coude",
-    "tibialAlignment": "Alignement tubérosité tibiale"
+    "tibialAlignment": "Alignement tubérosité tibiale",
+    "showCote": "Voir le moment de la mesure"
   },
   "update": {
     "errorTitle": "Erreur de mise à jour",
@@ -716,5 +718,12 @@
     "confirmDelete": "Supprimer ?",
     "yes": "Oui",
     "no": "Non"
+  },
+  "autoCotes": {
+    "done": "{{count}} cotes mesurées automatiquement — 👁 dans le guide pour voir chaque moment",
+    "noSession": "Ouvrez une session pour analyser les cotes",
+    "noVideo": "Choisissez une vidéo enregistrée (de profil) pour analyser les cotes",
+    "noPose": "Cycliste non détecté sur la vidéo — filmez de profil, corps entier",
+    "error": "Analyse indisponible (moteur IA non chargé) — réessayez"
   }
 }

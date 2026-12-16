@@ -66,6 +66,20 @@ export function useLayers(initialName = 'Calque 1') {
     setActiveLayerId(newLayer.id);
   }, [layers]);
 
+  /** Analyse auto : un calque par cote (angle + timing), en une seule étape d'annulation.
+   *  Les anciens calques liés à ces cotes sur la même source sont seulement déliés
+   *  (leur contenu est conservé). */
+  const addCoteLayers = useCallback((items: { name: string; coteKey: string; cueTime: number; el: AnnotationElement }[], sourceKey?: string) => {
+    if (!items.length) return;
+    const keys = new Set(items.map(i => i.coteKey));
+    const created = items.map(i => ({ ...makeLayer(i.name), elements: [i.el], coteKey: i.coteKey, cueTime: i.cueTime, sourceKey }));
+    updateLayers(prev => [
+      ...prev.map(l => (l.coteKey && keys.has(l.coteKey) && layerMatchesSource(l, sourceKey ?? null) ? { ...l, coteKey: undefined } : l)),
+      ...created,
+    ]);
+    setActiveLayerId(created[0].id);
+  }, [updateLayers]);
+
   const setCueTime = useCallback((layerId: string, time: number | undefined) => {
     setLayers(prev => prev.map(l => l.id === layerId ? { ...l, cueTime: time } : l));
   }, []);
@@ -194,7 +208,7 @@ export function useLayers(initialName = 'Calque 1') {
     layers, activeLayerId, setActiveLayerId,
     history, future,
     addElement, addElementOnNewLayer, addNamedLayer, eraseAt, updateElement, deleteElement, beginDrag,
-    undo, redo, clearActiveLayer, importLayers, rescaleElements, setCueTime,
+    undo, redo, clearActiveLayer, importLayers, rescaleElements, setCueTime, addCoteLayers,
     layerActions,
   };
 }

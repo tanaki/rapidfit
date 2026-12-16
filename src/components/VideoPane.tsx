@@ -16,6 +16,20 @@ import { TrackingOverlay } from './TrackingOverlay';
 import { TrajectoryCanvas } from './TrajectoryCanvas';
 import { detectPose } from '../utils/detectPose';
 import { snapToDetectedPose } from '../utils/poseMapping';
+import type { PoseFrame } from '../utils/autoCotes';
+
+/** Analyse auto des cotes : fenêtre analysée (≈ 4 tours à 90 rpm) et cadence (≈ 13 frames par tour : extrema du genou à ±2°). */
+const SCAN_SECONDS = 3;
+const SCAN_FPS = 20;
+
+function seekAndWait(v: HTMLVideoElement, t: number): Promise<void> {
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(done, 1000); // filet de sécurité si 'seeked' ne vient pas
+    v.addEventListener('seeked', done, { once: true });
+    v.currentTime = t;
+  });
+}
 
 /** Distance max (fraction de l'image) entre le clic et la hanche détectée pour recaler. */
 const SNAP_MAX_DIST = 0.15;
@@ -74,6 +88,9 @@ export interface VideoPaneHandle {
   getVideoRect: () => { w: number; h: number } | null;
   isPaused: () => boolean;
   togglePlay: () => void;
+  /** Analyse auto des cotes : poses détectées frame par frame (coordonnées world),
+   *  null si la source n'est pas une vidéo enregistrée. */
+  scanPoses: (onProgress: (ratio: number) => void) => Promise<PoseFrame[] | null>;
 }
 
 export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
@@ -166,6 +183,32 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
       worldPoints[k] = naturalToWorld(pt.x, pt.y);
     }
     return worldPoints;
+  }, [naturalToWorld, source.type]);
+
+  // Analyse auto des cotes : parcourt SCAN_SECONDS de vidéo à partir de la position
+  // courante (décalée si on est trop près de la fin) et détecte la pose à chaque frame.
+  const scanPoses = useCallback(async (onProgress: (ratio: number) => void): Promise<PoseFrame[] | null> => {
+    const v = videoRef.current;
+    if (source.type !== 'recording' || !v || !v.duration || !isFinite(v.duration)) return null;
+    v.pause();
+    const t0 = v.currentTime;
+    const start = Math.max(0, Math.min(t0, v.duration - SCAN_SECONDS));
+    const end = Math.min(v.duration, start + SCAN_SECONDS);
+    const n = Math.max(1, Math.floor((end - start) * SCAN_FPS));
+    const frames: PoseFrame[] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = start + (i / n) * (end - start);
+      await seekAndWait(v, t);
+      const res = await detectPose(v);
+      if (res) {
+        const points = {} as Record<SkeletonKey, Point>;
+        for (const [k, pt] of Object.entries(res.points) as [SkeletonKey, Point][]) points[k] = naturalToWorld(pt.x, pt.y);
+        frames.push({ t, points });
+      }
+      onProgress((i + 1) / (n + 1));
+    }
+    await seekAndWait(v, t0);
+    return frames;
   }, [naturalToWorld, source.type]);
 
   // Outil squelette : le clic pose aussitôt un squelette modèle, puis on le recale
@@ -479,6 +522,7 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
     getVideoRect() { const vr = videoRectRef2.current; return vr ? { w: vr.w, h: vr.h } : null; },
     isPaused()   { return videoRef.current?.paused ?? true; },
     togglePlay() { const v = videoRef.current; if (!v) return; v.paused ? v.play() : v.pause(); },
+    scanPoses(onProgress) { return scanPoses(onProgress); },
   }));
 
   const isNone  = source.type === 'none';

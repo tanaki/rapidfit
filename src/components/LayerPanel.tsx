@@ -17,6 +17,7 @@ interface CotesProps {
   layers: Layer[];
   activeLayerId: string;
   onSelectCote: (key: string | null) => void;
+  onShowCote?: (layerId: string, time: number) => void;
 }
 
 interface Props {
@@ -49,7 +50,7 @@ const STATUS_DOT: Record<AngleStatus, string> = {
   error: 'bg-red-500',
 };
 
-function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: CotesProps) {
+function CotesSection({ discipline, layers, activeLayerId, onSelectCote, onShowCote }: CotesProps) {
   const { t } = useTranslation();
   const activeLayer = layers.find(l => l.id === activeLayerId);
   const activeCoteKey = activeLayer?.coteKey ?? null;
@@ -116,6 +117,18 @@ function CotesSection({ discipline, layers, activeLayerId, onSelectCote }: Cotes
 
                 {/* Plage de référence */}
                 <div className="shrink-0 flex items-center gap-1">
+                  {/* Œil : aller au moment où la cote a été mesurée (span : pas de bouton dans un bouton) */}
+                  {linkedLayer?.cueTime !== undefined && onShowCote && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      title={t('guide.showCote')}
+                      aria-label={t('guide.showCote')}
+                      onClick={e => { e.stopPropagation(); onShowCote(linkedLayer.id, linkedLayer.cueTime!); }}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); onShowCote(linkedLayer.id, linkedLayer.cueTime!); } }}
+                      className="text-xs w-5 h-5 flex items-center justify-center rounded hover:bg-[#3d3d5c] cursor-pointer"
+                    >👁</span>
+                  )}
                   {row.isCheck ? (
                     <span className="text-[9px] text-slate-600 italic">{t('guide.checkReminder')}</span>
                   ) : range ? (

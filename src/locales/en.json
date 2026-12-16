@@ -24,7 +24,8 @@
     "trajectory": "Trace a trajectory",
     "undo": "Undo (Ctrl+Z)",
     "redo": "Redo (Ctrl+Y)",
-    "clear": "Clear active layer"
+    "clear": "Clear active layer",
+    "autoCotes": "Auto-measure angles (AI) — on ~3 s of video from the current position"
   },
   "recording": {
     "live": "📷 Live",
@@ -252,7 +253,8 @@
     "shoulderAngle": "Shoulder angle",
     "shoulderAngleNote": "Endurance · competition: <85°",
     "elbowAngle": "Elbow angle",
-    "tibialAlignment": "Tibial tuberosity alignment"
+    "tibialAlignment": "Tibial tuberosity alignment",
+    "showCote": "Go to the moment of the measurement"
   },
   "update": {
     "errorTitle": "Update error",
@@ -716,5 +718,12 @@
     "confirmDelete": "Delete?",
     "yes": "Yes",
     "no": "No"
+  },
+  "autoCotes": {
+    "done": "{{count}} angles measured automatically — 👁 in the guide shows each moment",
+    "noSession": "Open a session to analyse the angles",
+    "noVideo": "Pick a recorded side-view video to analyse the angles",
+    "noPose": "Rider not detected in the video — film from the side, full body",
+    "error": "Analysis unavailable (AI engine not loaded) — try again"
   }
 }

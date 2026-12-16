@@ -434,7 +434,8 @@ export function AnnotationCanvas({
         </div>
       )}
 
-      {tool === 'skeleton' && (
+      {/* Bulle d'aide masquée dès qu'un squelette est posé sur cette source */}
+      {tool === 'skeleton' && !layers.some(l => l.elements.some(e => e.type === 'skeleton')) && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-black/70 text-yellow-300 text-xs px-3 py-1 rounded-full pointer-events-none select-none">
           Cliquez pour placer la hanche — puis ⊙ pour ajuster les articulations
         </div>
