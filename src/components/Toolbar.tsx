@@ -25,15 +25,13 @@ interface Props {
   canRedo: boolean;
   skeletonFacing: 'left' | 'right';
   onSkeletonFacing: (f: 'left' | 'right') => void;
-  onAutoPose?: () => void;
-  poseDetecting?: boolean;
 }
 
 export function Toolbar({
   tool, color,
   onTool, onColor,
   onUndo, onRedo, canUndo, canRedo,
-  skeletonFacing, onSkeletonFacing, onAutoPose, poseDetecting,
+  skeletonFacing, onSkeletonFacing,
 }: Props) {
   const { t } = useTranslation();
 
@@ -61,7 +59,17 @@ export function Toolbar({
     {
       id: 'skeleton',
       label: t('toolbar.skeleton', 'Squelette cycliste'),
-      icon: '🩻',
+      icon: (
+        // Cycliste articulé de profil (sans roues)
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="16" cy="3.2" r="1.8" />
+          <path d="M14.2 5.8 L6.5 10.5 L10.5 15.5 L9 21.5 M14.2 5.8 L18 10 L20 11.5" />
+          <g fill="currentColor" stroke="none">
+            <circle cx="14.2" cy="5.8" r="1.1" /><circle cx="6.5" cy="10.5" r="1.1" />
+            <circle cx="10.5" cy="15.5" r="1.1" /><circle cx="18" cy="10" r="1.1" />
+          </g>
+        </svg>
+      ),
     },
     {
       id: 'trajectory',
@@ -114,19 +122,6 @@ export function Toolbar({
               title={t('toolbar.skeletonLeft', 'Cycliste vers la gauche')}
             >←</button>
           </div>
-          {/* Détection auto de pose (option) — clic normal = squelette simple */}
-          {onAutoPose && (
-            <button
-              onClick={onAutoPose}
-              disabled={poseDetecting}
-              title={t('toolbar.autoPose', 'Détecter la pose automatiquement (IA)')}
-              className="w-10 h-8 rounded-lg text-sm flex items-center justify-center bg-[#22223b] text-indigo-300 hover:bg-[#2d2d48] disabled:opacity-50 transition-colors"
-            >
-              {poseDetecting
-                ? <span className="w-3.5 h-3.5 rounded-full border-2 border-indigo-400/40 border-t-indigo-400 animate-spin" />
-                : '🤖'}
-            </button>
-          )}
         </>
       )}
 
