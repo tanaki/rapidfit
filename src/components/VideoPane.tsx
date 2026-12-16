@@ -7,6 +7,7 @@ import { ZoomControls } from './ZoomControls';
 import { GuideOverlay } from './GuideOverlay';
 import { GridOverlay } from './GridOverlay';
 import { capturePane } from '../utils/captureFrame';
+import { mediaLabel } from '../utils/formatDate';
 import { measuredCotes, formatRange } from '../data/referenceAngles';
 import { computeVideoRect, type VideoRect } from '../hooks/useVideoRect';
 import { uid } from '../utils/uid';
@@ -669,12 +670,14 @@ interface SourceSelectorProps {
   devices: MediaDeviceInfo[];
   recordings: Recording[];
   captures?: Capture[];
+  captureLabels?: Record<string, string>;
+  recordingLabels?: Record<string, string>;
   label: string;
   onChange: (s: PaneSource) => void;
   onRefreshDevices?: () => void;
 }
 
-export function SourceSelector({ source, devices, recordings, captures = [], label, onChange, onRefreshDevices }: SourceSelectorProps) {
+export function SourceSelector({ source, devices, recordings, captures = [], captureLabels = {}, recordingLabels = {}, label, onChange, onRefreshDevices }: SourceSelectorProps) {
   const { t } = useTranslation();
   const value =
     source.type === 'camera'    ? `cam:${source.deviceId}`
@@ -714,14 +717,14 @@ export function SourceSelector({ source, devices, recordings, captures = [], lab
         {recordings.length > 0 && (
           <optgroup label={t('video.recordings')}>
             {recordings.map(r => (
-              <option key={r.id} value={`rec:${r.id}`}>{r.name}</option>
+              <option key={r.id} value={`rec:${r.id}`}>{mediaLabel(recordingLabels, r)}</option>
             ))}
           </optgroup>
         )}
         {captures.length > 0 && (
           <optgroup label={t('video.captures', 'Captures')}>
             {captures.map(c => (
-              <option key={c.id} value={`img:${c.id}`}>{c.name}</option>
+              <option key={c.id} value={`img:${c.id}`}>{mediaLabel(captureLabels, c)}</option>
             ))}
           </optgroup>
         )}

@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Capture, Recording } from '../types';
 import { formatDuration } from '../hooks/useRecorder';
-import { stripTimestamp } from '../utils/formatDate';
+import { mediaLabel } from '../utils/formatDate';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCamera, faPen } from '@fortawesome/free-solid-svg-icons';
 
@@ -283,8 +283,8 @@ export function MediaPanel({
   const { t } = useTranslation();
   const [hoveredCaptureId, setHoveredCaptureId] = useState<string | null>(null);
 
-  const capLabel  = useCallback((c: Capture)   => captureLabels[c.id]    ?? stripTimestamp(c.name),   [captureLabels]);
-  const recLabel  = useCallback((r: Recording) => recordingLabels[r.id]  ?? stripTimestamp(r.name),   [recordingLabels]);
+  const capLabel  = useCallback((c: Capture)   => mediaLabel(captureLabels, c),   [captureLabels]);
+  const recLabel  = useCallback((r: Recording) => mediaLabel(recordingLabels, r), [recordingLabels]);
 
   const noCaptures   = captures.length   === 0;
   const noRecordings = recordings.length === 0;

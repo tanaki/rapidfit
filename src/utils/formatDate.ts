@@ -32,3 +32,9 @@ export function stripTimestamp(name: string): string {
   }
   return base;
 }
+
+/** Nom affiché d'une capture / vidéo : renommage utilisateur sinon nom de fichier formaté.
+ *  Partagé par le panneau Médias et le sélecteur de source pour qu'ils restent identiques. */
+export function mediaLabel(labels: Record<string, string>, item: { id: string; name: string }): string {
+  return labels[item.id] ?? stripTimestamp(item.name);
+}

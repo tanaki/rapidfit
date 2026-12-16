@@ -288,7 +288,11 @@ export function AnnotationCanvas({
       return;
     }
 
-    if (tool !== 'skeleton' && (!activeLayer || activeLayer.locked)) return;
+    // Seule la gomme écrit dans le calque actif. Les outils de tracé (trait, angles
+    // H/V…) créent leur propre calque via onAddElement, comme l'angle libre : ils ne
+    // doivent pas être bloqués par un calque actif absent (après annuler / supprimer)
+    // ou verrouillé.
+    if (tool === 'eraser' && (!activeLayer || activeLayer.locked)) return;
 
     isDownRef.current = true;
     startPtRef.current = p;

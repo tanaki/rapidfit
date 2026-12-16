@@ -517,7 +517,7 @@ export default function App() {
             <div className={`flex items-center gap-2 px-3 py-1.5 ${splitMode ? 'flex-1 border-r border-[#22223b]' : 'w-full'}`}>
               <SourceSelector
                 source={singleSource} devices={devices} recordings={media.recordings}
-                captures={media.captures}
+                captures={media.captures} captureLabels={media.captureLabels} recordingLabels={media.recordingLabels}
                 label={splitMode ? 'A' : t('video.sourceLabel')}
                 onChange={handleSingleSourceChange}
                 onRefreshDevices={refreshDevices}
@@ -527,7 +527,7 @@ export default function App() {
               <div className="flex-1 flex items-center gap-2 px-3 py-1.5">
                 <SourceSelector
                   source={paneBSource} devices={devices} recordings={media.recordings}
-                  captures={media.captures}
+                  captures={media.captures} captureLabels={media.captureLabels} recordingLabels={media.recordingLabels}
                   label="B" onChange={setPaneBSource}
                   onRefreshDevices={refreshDevices}
                 />

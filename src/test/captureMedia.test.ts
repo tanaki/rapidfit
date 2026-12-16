@@ -75,3 +75,21 @@ describe('useAppMedia — suppression d\'une capture faite pendant la session', 
     expect(sessionsDeleteCapture).toHaveBeenCalledWith({ filePath: '/s/captures/Capture_A.png' });
   });
 });
+
+describe('SourceSelector — suit le renommage du panneau Médias', () => {
+  it('affiche le nom renommé des captures et vidéos', async () => {
+    const { render } = await import('@testing-library/react');
+    const { createElement } = await import('react');
+    const { SourceSelector } = await import('../components/VideoPane');
+    const cap = { id: 'Capture_A_2024-01-05_14h30m00.png', name: 'Capture_A_2024-01-05_14h30m00.png', url: '', createdAt: new Date() };
+    const rec = { id: 'v.webm', name: 'v.webm', url: '', createdAt: new Date(), duration: 3 };
+    const { container } = render(createElement(SourceSelector, {
+      source: { type: 'none' } as never, devices: [], recordings: [rec], captures: [cap],
+      captureLabels: { [cap.id]: 'Profil droit' }, recordingLabels: { 'v.webm': 'Pédalage' },
+      label: 'Source', onChange: () => {},
+    }));
+    const texts = Array.from(container.querySelectorAll('option')).map(o => o.textContent);
+    expect(texts).toContain('Profil droit');
+    expect(texts).toContain('Pédalage');
+  });
+});
