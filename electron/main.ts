@@ -10,6 +10,7 @@ import https from 'https';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import type { Client, Session } from '../src/types/index.js';
+import { singleFlight } from './singleFlight';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -181,14 +182,10 @@ app.whenReady().then(async () => {
   if (!isDev) {
     trackLaunch();
     log.info(`[updater] version courante : ${app.getVersion()}`);
-    // Repo public → aucune authentification nécessaire.
-    if (process.platform === 'darwin') {
-      // Sur Mac, electron-updater utilise MacUpdater/ShipIt qui exige une
-      // signature Apple. On bypasse complètement avec un updater custom.
-      checkForUpdatesMac();
-    } else {
-      autoUpdater.checkForUpdates();
-    }
+    // Vérification au démarrage (après chargement de la fenêtre, pour qu'elle reçoive
+    // les événements), puis toutes les 24 h si l'app reste ouverte.
+    setTimeout(checkForUpdates, UPDATE_FIRST_CHECK_MS);
+    setInterval(checkForUpdates, UPDATE_CHECK_INTERVAL_MS);
   }
 });
 
@@ -265,6 +262,21 @@ autoUpdater.on('error', (err) => {
 // installation via script bash (remplace le bundle .app sans passer par ShipIt).
 
 let macDownloadedZip: string | null = null;
+let macDownloadedVersion: string | null = null;
+// Version et % du téléchargement Mac en cours, rejoués à un check lancé pendant ce temps.
+let macDownloading: { version: string; percent: number } | null = null;
+
+const UPDATE_FIRST_CHECK_MS    = 10_000;
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** Point d'entrée unique des vérifications (démarrage, toutes les 24 h, bouton Aide).
+ *  Repo public → aucune authentification nécessaire. */
+function checkForUpdates() {
+  // Sur Mac, electron-updater utilise MacUpdater/ShipIt qui exige une
+  // signature Apple. On bypasse complètement avec un updater custom.
+  if (process.platform === 'darwin') checkForUpdatesMac();
+  else autoUpdater.checkForUpdates(); // electron-updater réutilise déjà un téléchargement en cours
+}
 
 function githubApiGet(apiPath: string): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -341,8 +353,23 @@ function isNewer(latest: string, current: string): boolean {
   return lPat > cPat;
 }
 
-async function checkForUpdatesMac() {
-  const win = () => BrowserWindow.getAllWindows()[0];
+const macWin = () => BrowserWindow.getAllWindows()[0];
+
+// Un seul check/téléchargement à la fois : des téléchargements parallèles écrivaient
+// le même zip et entremêlaient leurs pourcentages (barre qui avançait puis reculait).
+const checkForUpdatesMac = singleFlight(runMacUpdateCheck, () => {
+  if (!macDownloading) return;
+  macWin()?.webContents.send('update-available', { version: macDownloading.version });
+  macWin()?.webContents.send('update-download-progress', { percent: macDownloading.percent });
+});
+
+async function runMacUpdateCheck() {
+  const win = macWin;
+  // Déjà téléchargée (check des 24 h ou bouton Aide) : pas de nouveau téléchargement.
+  if (macDownloadedZip && macDownloadedVersion) {
+    win()?.webContents.send('update-downloaded', { version: macDownloadedVersion });
+    return;
+  }
   try {
     log.info('[updater-mac] vérification…');
     const release = await githubApiGet('/repos/tanaki/rapidfit/releases/latest') as {
@@ -369,23 +396,28 @@ async function checkForUpdatesMac() {
 
     log.info(`[updater-mac] nouvelle version ${latest}, téléchargement…`);
     win()?.webContents.send('update-available', { version: latest });
+    macDownloading = { version: latest, percent: 0 };
 
     const zipPath = path.join(app.getPath('temp'), assetName);
     await downloadFile(
       `https://api.github.com/repos/tanaki/rapidfit/releases/assets/${asset.id}`,
       zipPath,
       (percent) => {
+        if (macDownloading) macDownloading.percent = percent;
         win()?.webContents.send('update-download-progress', { percent });
       },
     );
 
     macDownloadedZip = zipPath;
+    macDownloadedVersion = latest;
     log.info(`[updater-mac] prêt à installer : ${zipPath}`);
     win()?.webContents.send('update-downloaded', { version: latest });
 
   } catch (err) {
     log.error('[updater-mac] erreur :', (err as Error).message);
     win()?.webContents.send('update-error', (err as Error).message);
+  } finally {
+    macDownloading = null;
   }
 }
 
@@ -423,14 +455,7 @@ function installWithScript(zipPath: string) {
   app.quit();
 }
 
-ipcMain.handle('updater:check-now', () => {
-  // Repo public → aucune authentification nécessaire.
-  if (process.platform === 'darwin') {
-    checkForUpdatesMac();
-  } else {
-    autoUpdater.checkForUpdates();
-  }
-});
+ipcMain.handle('updater:check-now', () => { checkForUpdates(); });
 
 ipcMain.on('install-update', () => {
   if (process.platform === 'darwin' && macDownloadedZip) {

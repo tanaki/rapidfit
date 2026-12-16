@@ -9,11 +9,8 @@ interface ElectronAPI {
   onUpdateNotAvailable: (cb: (info: { version: string }) => void) => (() => void) | void;
   onUpdateError:        (cb: (message: string) => void) => (() => void) | void;
   installUpdate:        () => void;
-  checkForUpdates:      () => void;
 }
 
-// Délai avant la vérification automatique au démarrage (laisse l'app se stabiliser).
-const AUTO_CHECK_DELAY_MS = 10_000;
 // Durée d'affichage du toast « à jour » avant disparition automatique.
 const UPTODATE_TOAST_MS   = 5_000;
 
@@ -38,12 +35,11 @@ export function UpdateBanner() {
     });
     const offError        = api.onUpdateError((msg) => { setErrorMsg(msg); setState('error'); });
 
-    // Vérification automatique ~18 s après le démarrage.
-    const checkTimer = setTimeout(() => api.checkForUpdates(), AUTO_CHECK_DELAY_MS);
+    // Les vérifications automatiques (démarrage + toutes les 24 h) sont planifiées
+    // par le process principal : la bannière ne fait qu'écouter.
 
     return () => {
       offAvailable?.(); offDownloaded?.(); offNotAvailable?.(); offError?.();
-      clearTimeout(checkTimer);
       if (dismissTimer) clearTimeout(dismissTimer);
     };
   }, []);
