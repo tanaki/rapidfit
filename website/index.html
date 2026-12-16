@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RapidFit — Logiciel de bike fitting</title>
+  <meta name="description" content="RapidFit est un logiciel de bike fitting professionnel : analyse vidéo, annotation d'angles, squelette anatomique et compte rendu PDF.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <style>
+    :root {
+      --teal:   #29aaa2;
+      --teal-l: #6ee8e0;
+      --bg:     #08080f;
+      --bg2:    #0f0f1a;
+      --border: rgba(255,255,255,0.08);
+      --text:   #e8e8f0;
+      --muted:  #7a7a9a;
+      --win:    #0078d4;
+      --win-l:  #4dabf7;
+      --coffee: #FFDD00;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Nav ── */
+    nav {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8,8,15,0.9);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 10;
+    }
+    nav .container { display: flex; align-items: center; justify-content: space-between; }
+    .nav-left { display: flex; align-items: center; gap: 10px; }
+    .nav-left svg { width: 34px; height: 34px; flex-shrink: 0; }
+    .nav-brand { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .nav-tagline { color: var(--muted); font-size: 0.78rem; }
+
+    /* Lang switch */
+    .lang-switch {
+      display: flex;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .lang-switch button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s;
+      letter-spacing: 0.04em;
+    }
+    .lang-switch button.active {
+      background: rgba(41,170,162,0.2);
+      color: var(--teal-l);
+    }
+    .lang-switch button:hover:not(.active) { background: rgba(255,255,255,0.05); color: var(--text); }
+
+    /* ── Hero ── */
+    .hero { padding: 64px 0 48px; text-align: center; }
+    .hero h1 {
+      font-size: clamp(1.9rem, 5vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 16px;
+    }
+    .accent {
+      background: linear-gradient(135deg, var(--teal), var(--teal-l));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero .sub {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 500px;
+      margin: 0 auto 44px;
+    }
+
+    /* ── Context badge ── */
+    .ctx-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(41,170,162,0.1);
+      border: 1px solid rgba(41,170,162,0.25);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 0.8rem;
+      color: var(--teal-l);
+      margin-bottom: 20px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .ctx-badge.visible { opacity: 1; }
+
+    /* ── Download cards ── */
+    .dl-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) { .dl-cards { grid-template-columns: 1fr; } }
+
+    .dl-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 20px 16px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      transition: transform 0.15s, box-shadow 0.15s, border-color 0.2s, background 0.2s, opacity 0.2s;
+      position: relative;
+      text-decoration: none;
+      color: inherit;
+    }
+    .dl-card:hover { transform: translateY(-3px); }
+
+    /* Highlighted = detected platform */
+    .dl-card.mac-card {
+      border-color: rgba(41,170,162,0.35);
+      background: linear-gradient(160deg, rgba(41,170,162,0.12), rgba(110,232,224,0.05));
+    }
+    .dl-card.mac-card:hover { box-shadow: 0 10px 36px rgba(41,170,162,0.18); }
+    .dl-card.win-card {
+      border-color: rgba(0,120,212,0.35);
+      background: linear-gradient(160deg, rgba(0,120,212,0.12), rgba(77,171,247,0.05));
+    }
+    .dl-card.win-card:hover { box-shadow: 0 10px 36px rgba(0,120,212,0.18); }
+
+    /* Dimmed = not detected platform */
+    .dl-card.dimmed { opacity: 0.45; filter: grayscale(0.3); }
+    .dl-card.dimmed:hover { opacity: 0.85; filter: none; }
+
+    /* Recommended badge */
+    .dl-card .badge {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, var(--teal), var(--teal-l));
+      color: #06100f;
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .dl-card.highlighted .badge { opacity: 1; }
+
+    .dl-card .dl-name { font-weight: 700; font-size: 0.95rem; text-align: center; }
+    .dl-card .dl-sub  { font-size: 0.75rem; color: var(--muted); text-align: center; line-height: 1.4; }
+    .dl-card.mac-card .dl-sub { color: rgba(110,232,224,0.65); }
+    .dl-card.win-card .dl-sub { color: rgba(77,171,247,0.65); }
+
+    .dl-card .dl-btn-label {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #06100f;
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, var(--teal), var(--teal-l));
+      box-shadow: 0 4px 16px rgba(41,170,162,0.35);
+      transition: box-shadow 0.15s, transform 0.15s;
+    }
+    .dl-card.win-card .dl-btn-label {
+      color: #020c1a;
+      background: linear-gradient(135deg, var(--win), var(--win-l));
+      box-shadow: 0 4px 16px rgba(0,120,212,0.35);
+    }
+    .dl-card:hover .dl-btn-label { box-shadow: 0 6px 22px rgba(41,170,162,0.55); transform: translateY(-1px); }
+    .dl-card.win-card:hover .dl-btn-label { box-shadow: 0 6px 22px rgba(0,120,212,0.5); }
+
+    .version-note {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 14px;
+      margin-bottom: 24px;
+    }
+    .version-note .ver { color: var(--teal); font-weight: 600; }
+
+    /* ── Instagram ── */
+    .insta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(225,48,108,0.10);
+      color: #e1699a;
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 9px 18px;
+      border-radius: 40px;
+      border: 1px solid rgba(225,48,108,0.28);
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .insta-btn:hover { background: rgba(225,48,108,0.18); border-color: rgba(225,48,108,0.5); color: #ff5fa2; }
+
+    /* ── Buy me a coffee ── */
+    .coffee-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .bug-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 40px;
+      border: 1px solid rgba(255,255,255,0.15);
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .bug-btn:hover { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.28); }
+    .coffee-tooltip-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .coffee-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,221,0,0.1);
+      color: #d4b800;
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 9px 20px;
+      border-radius: 40px;
+      border: 1px solid rgba(255,221,0,0.25);
+      cursor: pointer;
+      font-family: inherit;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .coffee-btn:hover { background: rgba(255,221,0,0.18); border-color: rgba(255,221,0,0.45); color: #f0d000; }
+    .coffee-btn:active { opacity: 0.85; }
+
+    .coffee-tooltip {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .coffee-tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: var(--border);
+    }
+    .coffee-tooltip-wrap:hover .coffee-tooltip { opacity: 1; }
+
+    /* ── Bug modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--bg2);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 18px;
+      padding: 32px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      position: relative;
+    }
+    .modal h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .modal .modal-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .modal-close {
+      position: absolute;
+      top: 16px; right: 16px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.2rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+      transition: color 0.15s;
+    }
+    .modal-close:hover { color: var(--text); }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .form-group label { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+    .form-group input,
+    .form-group textarea {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+      resize: none;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus { border-color: rgba(41,170,162,0.5); }
+    .form-group textarea { height: 110px; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 420px) { .form-row { grid-template-columns: 1fr; } }
+
+    .form-submit {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, var(--teal), var(--teal-l));
+      color: #06100f;
+      font-weight: 700;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      margin-top: 4px;
+    }
+    .form-submit:hover { opacity: 0.88; }
+    .form-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .form-feedback {
+      display: none;
+      text-align: center;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+    .form-feedback.ok  { background: rgba(41,170,162,0.12); color: var(--teal-l); display: block; }
+    .form-feedback.err { background: rgba(220,50,50,0.12);  color: #f08080;       display: block; }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 52px 0; }
+
+    /* ── Screenshots ── */
+    .screenshots {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 52px;
+    }
+    @media (max-width: 580px) { .screenshots { grid-template-columns: 1fr; } }
+
+    .screenshot-item {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .screenshot-frame {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      line-height: 0;
+    }
+    .screenshot-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 11px;
+    }
+    .screenshot-caption {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* ── Features ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 52px;
+    }
+    @media (max-width: 600px) { .features-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 420px) { .features-grid { grid-template-columns: 1fr; } }
+    .feature-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .feature-card .f-icon { font-size: 1.6rem; margin-bottom: 10px; }
+    .feature-card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 5px; }
+    .feature-card p { font-size: 0.84rem; color: var(--muted); line-height: 1.5; }
+
+    /* ── Compat ── */
+    .compat {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 52px;
+    }
+    .compat-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .compat-item { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
+    .dot.win { background: var(--win-l); }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 480px) {
+      .hero { padding: 44px 0 36px; }
+      .compat { gap: 14px; }
+    }
+    /* Les 3 boutons (Instagram, café, bug) tiennent sur une ligne à partir de ~580 px */
+    @media (max-width: 640px) { .coffee-wrap { flex-direction: column; } }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ── -->
+<nav>
+  <div class="container">
+    <div class="nav-left">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <radialGradient id="nbg" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#1c1c30"/>
+            <stop offset="100%" stop-color="#08080f"/>
+          </radialGradient>
+          <linearGradient id="nteal" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#29aaa2"/>
+            <stop offset="100%" stop-color="#6ee8e0"/>
+          </linearGradient>
+          <filter id="nglow" x="-15%" y="-15%" width="130%" height="130%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="0.5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <rect x="10" y="10" width="100" height="100" rx="22" fill="url(#nbg)"/>
+        <g transform="translate(60,60) scale(0.75) translate(-50,-50)">
+          <circle cx="26" cy="64" r="14" stroke="white" stroke-width="1.2" fill="none"/>
+          <circle cx="74" cy="64" r="14" stroke="white" stroke-width="1.2" fill="none"/>
+          <circle cx="26" cy="64" r="1" fill="white"/>
+          <circle cx="74" cy="64" r="1" fill="white"/>
+          <path filter="url(#nglow)" fill="url(#nteal)" d="M41 69 L65 45 L48 45 L63 31 L79 29 L63 28 L42 45 L39 47 L59 47 Z"/>
+          <circle filter="url(#nglow)" cx="67" cy="23" r="4.5" fill="url(#nteal)"/>
+        </g>
+      </svg>
+      <div>
+        <div class="nav-brand">RapidFit</div>
+        <div class="nav-tagline">by escampette.bike</div>
+      </div>
+    </div>
+    <div class="lang-switch">
+      <button id="btnFr" class="active" onclick="setLang('fr')">FR</button>
+      <button id="btnEn" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Hero ── -->
+<section class="hero">
+  <div class="container">
+    <h1 id="heroTitle">Le bike fitting,<br><span class="accent">analysé image par image.</span></h1>
+    <p class="sub" id="heroSub">RapidFit est un outil de bureau pour les fitters professionnels — annotation vidéo, mesure d'angles, squelette anatomique et compte rendu PDF.</p>
+
+    <!-- Context badge -->
+    <div class="ctx-badge" id="ctxBadge">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <circle cx="6" cy="6" r="5" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M6 5v4M6 3.5v.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <span id="ctxText"></span>
+    </div>
+
+    <!-- Download cards — always visible, JS highlights the right one -->
+    <div class="dl-cards">
+      <a id="card-mac-arm" href="#" class="dl-card mac-card" download>
+        <span class="badge" id="badge-mac-arm" data-fr="Recommandé" data-en="Recommended">Recommandé</span>
+        <span class="dl-name" data-fr="macOS — Apple Silicon" data-en="macOS — Apple Silicon">macOS — Apple Silicon</span>
+        <span class="dl-sub" data-fr="M1, M2, M3 ou ultérieur" data-en="M1, M2, M3 or later">M1, M2, M3 ou ultérieur</span>
+        <span class="dl-btn-label">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v8M3 6l3.5 3.5L10 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 11h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span data-fr="Télécharger (.zip)" data-en="Download (.zip)">Télécharger (.zip)</span>
+        </span>
+      </a>
+
+      <a id="card-mac-x64" href="#" class="dl-card mac-card" download>
+        <span class="badge" id="badge-mac-x64" data-fr="Recommandé" data-en="Recommended">Recommandé</span>
+        <span class="dl-name" data-fr="macOS — Intel" data-en="macOS — Intel">macOS — Intel</span>
+        <span class="dl-sub" data-fr="Mac Intel (avant 2020)" data-en="Intel Mac (before 2020)">Mac Intel (avant 2020)</span>
+        <span class="dl-btn-label">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v8M3 6l3.5 3.5L10 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 11h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span data-fr="Télécharger (.zip)" data-en="Download (.zip)">Télécharger (.zip)</span>
+        </span>
+      </a>
+
+      <a id="card-windows" href="#" class="dl-card win-card" download>
+        <span class="badge" id="badge-windows" data-fr="Recommandé" data-en="Recommended">Recommandé</span>
+        <span class="dl-name" data-fr="Windows" data-en="Windows">Windows</span>
+        <span class="dl-sub" data-fr="Windows 10 / 11 — x64" data-en="Windows 10 / 11 — x64">Windows 10 / 11 — x64</span>
+        <span class="dl-btn-label">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v8M3 6l3.5 3.5L10 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 11h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span data-fr="Télécharger (.exe)" data-en="Download (.exe)">Télécharger (.exe)</span>
+        </span>
+      </a>
+    </div>
+
+    <p class="version-note">
+      <span data-fr="Version" data-en="Version">Version</span>
+      <span class="ver" id="versionLabel"></span>
+      —
+      <span data-fr="mise à jour automatique incluse" data-en="automatic updates included">mise à jour automatique incluse</span>
+    </p>
+
+    <!-- Instagram + Buy me a coffee + Report a bug -->
+    <div class="coffee-wrap">
+      <a class="insta-btn" href="https://instagram.com/escampette.bikefit" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
+        </svg>
+        @escampette.bikefit
+      </a>
+      <div class="coffee-tooltip-wrap">
+        <a class="coffee-btn" href="https://buymeacoffee.com/escampette.bike" target="_blank" rel="noopener">
+          ☕ <span id="coffeeLabel">Offrir un café</span>
+        </a>
+        <div class="coffee-tooltip" id="coffeeTooltip">RapidFit est gratuit — un café aide à financer le développement !</div>
+      </div>
+      <button class="bug-btn" id="bugBtn" onclick="openBugModal()">
+        🐛 <span data-fr="Signaler un bug" data-en="Report a bug">Signaler un bug</span>
+      </button>
+    </div>
+
+  </div>
+</section>
+
+<div class="container">
+  <hr class="divider">
+
+  <!-- Screenshots -->
+  <div class="screenshots">
+    <div class="screenshot-item">
+      <div class="screenshot-frame">
+        <img src="screenshot-annotation.png" alt="Interface d'annotation vidéo RapidFit" loading="lazy">
+      </div>
+      <p class="screenshot-caption" data-fr="Annotation vidéo — angles, lignes et squelette" data-en="Video annotation — angles, lines and skeleton">Annotation vidéo — angles, lignes et squelette</p>
+    </div>
+    <div class="screenshot-item">
+      <div class="screenshot-frame">
+        <img src="screenshot-report.png" alt="Compte rendu PDF RapidFit" loading="lazy">
+      </div>
+      <p class="screenshot-caption" data-fr="Compte rendu PDF — fiche de cotes, captures et bilan" data-en="PDF report — measurement sheet, captures and summary">Compte rendu PDF — fiche de cotes, captures et bilan</p>
+    </div>
+  </div>
+
+  <!-- Features -->
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="f-icon">🎥</div>
+      <h3 data-fr="Analyse vidéo" data-en="Video analysis">Analyse vidéo</h3>
+      <p data-fr="Importez une vidéo ou filmez en direct. Avancez image par image pour capturer le bon instant." data-en="Import a video or film live. Step frame by frame to capture the exact moment.">Importez une vidéo ou filmez en direct. Avancez image par image pour capturer le bon instant.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">📐</div>
+      <h3 data-fr="Annotation précise" data-en="Precise annotation">Annotation précise</h3>
+      <p data-fr="Tracez des angles, des lignes et des segments directement sur la vidéo. Les mesures s'affichent en temps réel." data-en="Draw angles, lines and segments directly on the video. Measurements update in real time.">Tracez des angles, des lignes et des segments directement sur la vidéo. Les mesures s'affichent en temps réel.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">🩻</div>
+      <h3 data-fr="Squelette anatomique" data-en="Anatomical skeleton">Squelette anatomique</h3>
+      <p data-fr="Posez un squelette interactif ancré sur la hanche, adapté à la discipline (route, gravel, CLM, VTT)." data-en="Place an interactive skeleton anchored at the hip, adapted to the discipline (road, gravel, TT, MTB).">Posez un squelette interactif ancré sur la hanche, adapté à la discipline (route, gravel, CLM, VTT).</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">📊</div>
+      <h3 data-fr="Guide des cotes" data-en="Reference guide">Guide des cotes</h3>
+      <p data-fr="Comparez les angles mesurés aux plages de référence par discipline. Indicateurs vert / orange / rouge." data-en="Compare measured angles against reference ranges per discipline. Green / orange / red indicators.">Comparez les angles mesurés aux plages de référence par discipline. Indicateurs vert / orange / rouge.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">📄</div>
+      <h3 data-fr="Compte rendu PDF" data-en="PDF report">Compte rendu PDF</h3>
+      <p data-fr="Générez un rapport complet et léger : infos client, tests physiologiques, fiche de cotes et captures annotées — archivé automatiquement dans le dossier de la session." data-en="Generate a full, lightweight report: client info, physiological tests, measurement sheet and annotated captures — automatically archived in the session folder.">Générez un rapport complet et léger : infos client, tests physiologiques, fiche de cotes et captures annotées — archivé automatiquement dans le dossier de la session.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">👥</div>
+      <h3 data-fr="Clients & Sessions" data-en="Clients & Sessions">Clients & Sessions</h3>
+      <p data-fr="Gérez une base de clients avec l'historique de leurs sessions. Retrouvez chaque fitting en quelques clics." data-en="Manage a client database with session history. Find any fitting in seconds.">Gérez une base de clients avec l'historique de leurs sessions. Retrouvez chaque fitting en quelques clics.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">🔄</div>
+      <h3 data-fr="Vue split A/B" data-en="A/B split view">Vue split A/B</h3>
+      <p data-fr="Comparez deux prises de vue côte à côte — avant/après, pied gauche/droit." data-en="Compare two views side by side — before/after, left foot/right foot.">Comparez deux prises de vue côte à côte — avant/après, pied gauche/droit.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">🌐</div>
+      <h3 data-fr="Français & English" data-en="Français & English">Français & English</h3>
+      <p data-fr="Interface en français et en anglais, commutable à la volée dans les paramètres." data-en="Interface in French and English, switchable on the fly in settings.">Interface en français et en anglais, commutable à la volée dans les paramètres.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-icon">🎯</div>
+      <h3 data-fr="Suivi de trajectoire" data-en="Motion tracking">Suivi de trajectoire</h3>
+      <p data-fr="Posez un point sur la vidéo — le tracking optique l'anime frame par frame et trace sa trajectoire en temps réel." data-en="Place a point on the video — optical tracking animates it frame by frame and draws its trajectory in real time.">Posez un point sur la vidéo — le tracking optique l'anime frame par frame et trace sa trajectoire en temps réel.</p>
+    </div>
+  </div>
+
+  <!-- Compatibility -->
+  <div class="compat">
+    <span class="compat-title" data-fr="Compatible avec" data-en="Compatible with">Compatible avec</span>
+    <ul>
+      <li class="compat-item"><span class="dot"></span><span>macOS 12+ — Apple Silicon (M1, M2, M3…)</span></li>
+      <li class="compat-item"><span class="dot"></span><span>macOS 12+ — Intel (x64)</span></li>
+      <li class="compat-item"><span class="dot win"></span><span>Windows 10 / 11 (x64)</span></li>
+    </ul>
+  </div>
+</div>
+
+<!-- ── Bug modal ── -->
+<div class="modal-overlay" id="bugModal" onclick="closeBugModalIfOutside(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeBugModal()" aria-label="Fermer">✕</button>
+    <h2 id="modalTitle">🐛 Signaler un bug</h2>
+    <p class="modal-sub" id="modalSub">Décrivez le problème rencontré, je reviens vers vous dès que possible.</p>
+
+    <form id="bugForm" onsubmit="submitBug(event)">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="bugName" id="labelName">Nom (optionnel)</label>
+          <input type="text" id="bugName" name="name" autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label for="bugEmail" id="labelEmail">Email (optionnel)</label>
+          <input type="email" id="bugEmail" name="email" autocomplete="email">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="bugMessage" id="labelMessage">Description du bug *</label>
+        <textarea id="bugMessage" name="message" required placeholder="Que s'est-il passé ?"></textarea>
+      </div>
+      <input type="hidden" name="version" id="bugVersion">
+      <button type="submit" class="form-submit" id="submitBtn">Envoyer</button>
+    </form>
+
+    <div class="form-feedback" id="formFeedback"></div>
+  </div>
+</div>
+
+<!-- ── Footer ── -->
+<footer>
+  <div class="container">
+    <p>© <span id="year"></span> Nicolas Pigelet — <a href="https://escampette.bike" style="color:var(--teal)">escampette.bike</a></p>
+  </div>
+</footer>
+
+<script>
+  // ── Config ────────────────────────────────────────────────────────────────
+  const VERSION         = '1.7.11';
+  const GH_BASE         = `https://github.com/tanaki/rapidfit/releases/download/v${VERSION}`;
+  const WINDOWS_ENABLED = true;
+
+  const FILES = {
+    'mac-arm': `RapidFit-${VERSION}-mac-arm64.zip`,
+    'mac-x64': `RapidFit-${VERSION}-mac-x64.zip`,
+    'windows': `RapidFit-${VERSION}-win-x64.exe`,
+  };
+
+  // ── i18n ──────────────────────────────────────────────────────────────────
+  const I18N = {
+    fr: {
+      heroTitle:    'Le bike fitting,<br><span class="accent">analysé image par image.</span>',
+      heroSub:      'RapidFit est un outil de bureau pour les fitters professionnels — annotation vidéo, mesure d\'angles, squelette anatomique et compte rendu PDF.',
+      ctx: {
+        'mac-arm':  'Votre Mac semble être équipé d\'une puce Apple Silicon (M1 / M2 / M3).',
+        'mac-x64':  'Votre Mac semble être équipé d\'un processeur Intel.',
+        'mac':      'Mac détecté — choisissez selon votre puce (Pomme > À propos de ce Mac).',
+        'win':      'Votre système a été détecté comme Windows.',
+      },
+      coffeeLabel:   'Offrir un café',
+      coffeeTooltip: 'RapidFit est gratuit — un café aide à financer le développement !',
+      recommended:   'Recommandé',
+    },
+    en: {
+      heroTitle:    'Bike fitting,<br><span class="accent">analysed frame by frame.</span>',
+      heroSub:      'RapidFit is a desktop tool for professional bike fitters — video annotation, angle measurement, anatomical skeleton and PDF report.',
+      ctx: {
+        'mac-arm':  'Your Mac appears to have an Apple Silicon chip (M1 / M2 / M3).',
+        'mac-x64':  'Your Mac appears to have an Intel processor.',
+        'mac':      'Mac detected — choose based on your chip (Apple menu > About This Mac).',
+        'win':      'Your system was detected as Windows.',
+      },
+      coffeeLabel:   'Buy me a coffee',
+      coffeeTooltip: 'RapidFit is free — a coffee helps fund development!',
+      recommended:   'Recommended',
+    },
+  };
+
+  let currentLang = localStorage.getItem('rf-lang') || 'fr';
+
+  function setLang(lang) {
+    currentLang = lang;
+    localStorage.setItem('rf-lang', lang);
+    document.getElementById('btnFr').classList.toggle('active', lang === 'fr');
+    document.getElementById('btnEn').classList.toggle('active', lang === 'en');
+    applyLang();
+  }
+
+  function applyLang() {
+    const t = I18N[currentLang];
+    document.getElementById('heroTitle').innerHTML = t.heroTitle;
+    document.getElementById('heroSub').textContent = t.heroSub;
+    document.getElementById('coffeeLabel').textContent = t.coffeeLabel;
+    document.getElementById('coffeeTooltip').textContent = t.coffeeTooltip;
+
+    // data-fr / data-en elements
+    document.querySelectorAll(`[data-${currentLang}]`).forEach(el => {
+      el.textContent = el.getAttribute(`data-${currentLang}`);
+    });
+
+    // Update context badge text if visible
+    const ctxBadge = document.getElementById('ctxBadge');
+    if (ctxBadge._ctxKey) {
+      document.getElementById('ctxText').textContent = t.ctx[ctxBadge._ctxKey] || '';
+    }
+
+    // Update recommended badges
+    document.querySelectorAll('.badge').forEach(b => {
+      b.textContent = t.recommended;
+    });
+  }
+
+  // ── OS / arch detection ───────────────────────────────────────────────────
+  function detectOS() {
+    const ua = navigator.userAgent;
+    if (/Win/i.test(ua)) return 'win';
+    if (/Mac|iPhone|iPad/i.test(ua)) return 'mac';
+    return 'other';
+  }
+
+  async function detectMacArch() {
+    try {
+      if (navigator.userAgentData?.getHighEntropyValues) {
+        const d = await navigator.userAgentData.getHighEntropyValues(['architecture']);
+        if (d.architecture === 'arm')  return 'arm';
+        if (d.architecture === 'x86') return 'intel';
+      }
+    } catch (_) {}
+    return 'unknown';
+  }
+
+  // ── Tracking anonyme (ni cookie, ni IP) ──────────────────────────────────
+  function track(event, os = '') {
+    const q = new URLSearchParams(location.search);
+    const fd = new FormData();
+    Object.entries({
+      event, os, version: VERSION,
+      origin:   q.get('utm_source') || (document.referrer && new URL(document.referrer).hostname) || 'direct',
+      medium:   q.get('utm_medium') || '',
+      campaign: q.get('utm_campaign') || '',
+      lang:     navigator.language || '',
+      tz:       Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+    }).forEach(([k, v]) => fd.append(k, v));
+    navigator.sendBeacon('track.php', fd);
+  }
+  track('visit');
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  async function init() {
+    document.getElementById('year').textContent = new Date().getFullYear();
+    document.getElementById('versionLabel').textContent = VERSION;
+
+    // Hide Windows card if not yet available
+    if (!WINDOWS_ENABLED) {
+      const winCard = document.getElementById('card-windows');
+      if (winCard) winCard.style.display = 'none';
+      // 2 cards — shrink grid to avoid a lone stretched card
+      document.querySelector('.dl-cards').style.gridTemplateColumns = 'repeat(2, minmax(0, 280px))';
+      document.querySelector('.dl-cards').style.justifyContent = 'center';
+    }
+
+    // Wire file URLs
+    Object.entries(FILES).forEach(([id, file]) => {
+      const card = document.getElementById(`card-${id}`);
+      if (card) {
+        card.href = `${GH_BASE}/${file}`; card.download = file;
+        card.addEventListener('click', () => track('download', id));
+      }
+    });
+
+    // Detect & highlight
+    const os = detectOS();
+    const ctxBadge = document.getElementById('ctxBadge');
+    let ctxKey = null;
+
+    if (os === 'win') {
+      highlight('windows');
+      dimAll(['mac-arm', 'mac-x64']);
+      ctxKey = 'win';
+    } else if (os === 'mac') {
+      const arch = await detectMacArch();
+      if (arch === 'arm') {
+        highlight('mac-arm');
+        dimAll(['mac-x64', 'windows']);
+        ctxKey = 'mac-arm';
+      } else if (arch === 'intel') {
+        highlight('mac-x64');
+        dimAll(['mac-arm', 'windows']);
+        ctxKey = 'mac-x64';
+      } else {
+        highlight('mac-arm');
+        highlight('mac-x64');
+        dimAll(['windows']);
+        ctxKey = 'mac';
+      }
+    }
+
+    if (ctxKey) {
+      ctxBadge._ctxKey = ctxKey;
+      document.getElementById('ctxText').textContent = I18N[currentLang].ctx[ctxKey];
+      ctxBadge.classList.add('visible');
+    }
+
+    // Apply lang (after DOM is ready)
+    document.getElementById(currentLang === 'fr' ? 'btnFr' : 'btnEn').classList.add('active');
+    document.getElementById(currentLang === 'fr' ? 'btnEn' : 'btnFr').classList.remove('active');
+    applyLang();
+  }
+
+  function highlight(id) {
+    document.getElementById(`card-${id}`)?.classList.add('highlighted');
+  }
+
+  function dimAll(ids) {
+    ids.forEach(id => document.getElementById(`card-${id}`)?.classList.add('dimmed'));
+  }
+
+  init();
+
+  // ── Bug modal i18n ────────────────────────────────────────────────────────
+  const MODAL_I18N = {
+    fr: {
+      title:   '🐛 Signaler un bug',
+      sub:     'Décrivez le problème rencontré, je reviens vers vous dès que possible.',
+      name:    'Nom (optionnel)',
+      email:   'Email (optionnel)',
+      message: 'Description du bug *',
+      placeholder: 'Que s\'est-il passé ?',
+      submit:  'Envoyer',
+      ok:      'Message envoyé, merci !',
+      err:     'Erreur lors de l\'envoi. Réessayez ou écrivez à escampette.bike+rapidfit@gmail.com',
+    },
+    en: {
+      title:   '🐛 Report a bug',
+      sub:     'Describe the issue you encountered, I\'ll get back to you as soon as possible.',
+      name:    'Name (optional)',
+      email:   'Email (optional)',
+      message: 'Bug description *',
+      placeholder: 'What happened?',
+      submit:  'Send',
+      ok:      'Message sent, thank you!',
+      err:     'Failed to send. Please retry or write to escampette.bike+rapidfit@gmail.com',
+    },
+  };
+
+  function openBugModal() {
+    const t = MODAL_I18N[currentLang];
+    document.getElementById('modalTitle').textContent   = t.title;
+    document.getElementById('modalSub').textContent     = t.sub;
+    document.getElementById('labelName').textContent    = t.name;
+    document.getElementById('labelEmail').textContent   = t.email;
+    document.getElementById('labelMessage').textContent = t.message;
+    document.getElementById('bugMessage').placeholder   = t.placeholder;
+    document.getElementById('submitBtn').textContent    = t.submit;
+    document.getElementById('bugVersion').value         = VERSION;
+    document.getElementById('formFeedback').className   = 'form-feedback';
+    document.getElementById('bugForm').style.display    = '';
+    document.getElementById('bugModal').classList.add('open');
+    document.addEventListener('keydown', handleEsc);
+  }
+
+  function closeBugModal() {
+    document.getElementById('bugModal').classList.remove('open');
+    document.removeEventListener('keydown', handleEsc);
+  }
+
+  function closeBugModalIfOutside(e) {
+    if (e.target === document.getElementById('bugModal')) closeBugModal();
+  }
+
+  function handleEsc(e) { if (e.key === 'Escape') closeBugModal(); }
+
+  async function submitBug(e) {
+    e.preventDefault();
+    const t      = MODAL_I18N[currentLang];
+    const btn    = document.getElementById('submitBtn');
+    const fb     = document.getElementById('formFeedback');
+    btn.disabled = true;
+    btn.textContent = '…';
+
+    try {
+      const res  = await fetch('send-bug.php', { method: 'POST', body: new FormData(e.target) });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById('bugForm').style.display = 'none';
+        fb.textContent  = t.ok;
+        fb.className    = 'form-feedback ok';
+        setTimeout(closeBugModal, 2800);
+      } else {
+        throw new Error(data.error);
+      }
+    } catch {
+      fb.textContent = t.err;
+      fb.className   = 'form-feedback err';
+      btn.disabled   = false;
+      btn.textContent = t.submit;
+    }
+  }
+</script>
+</body>
+</html>
