@@ -48,6 +48,8 @@
   "layers": {
     "title": "Layers",
     "newLayer": "New layer",
+    "hideAll": "Hide all layers",
+    "showAll": "Show all layers",
     "hide": "Hide",
     "show": "Show",
     "unlock": "Unlock",

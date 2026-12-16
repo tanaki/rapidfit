@@ -162,6 +162,9 @@ export function useLayers(initialName = 'Calque 1') {
     },
     onToggleVisible: (id: string) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, visible: !l.visible } : l)),
+    /** Afficher/masquer d'un coup les calques listés (ceux de la source affichée). */
+    onSetAllVisible: (ids: string[], visible: boolean) =>
+      setLayers(prev => prev.map(l => ids.includes(l.id) ? { ...l, visible } : l)),
     onToggleLock: (id: string) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, locked: !l.locked } : l)),
     onRename: (id: string, name: string) =>

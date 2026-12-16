@@ -48,6 +48,8 @@
   "layers": {
     "title": "Calques",
     "newLayer": "Nouveau calque",
+    "hideAll": "Masquer tous les calques",
+    "showAll": "Afficher tous les calques",
     "hide": "Masquer",
     "show": "Afficher",
     "unlock": "Déverrouiller",

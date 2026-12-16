@@ -27,6 +27,7 @@ interface Props {
   onAdd: () => void;
   onDelete: (id: string) => void;
   onToggleVisible: (id: string) => void;
+  onSetAllVisible: (ids: string[], visible: boolean) => void;
   onToggleLock: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onOpacity: (id: string, opacity: number) => void;
@@ -187,7 +188,7 @@ function fmtCue(secs: number): string {
 
 export function LayerPanel({
   layers, activeLayerId,
-  onSelect, onAdd, onDelete, onToggleVisible, onToggleLock,
+  onSelect, onAdd, onDelete, onToggleVisible, onSetAllVisible, onToggleLock,
   onRename, onOpacity, onMoveUp, onMoveDown,
   cotesProps, currentTime, onSetCueTime, onSeekToCue,
 }: Props) {
@@ -195,6 +196,7 @@ export function LayerPanel({
   const renameRef = useRef<string | null>(null);
 
   const reversed = [...layers].reverse();
+  const anyVisible = layers.some(l => l.visible);
 
   return (
     <aside className="flex flex-col bg-[#13131f] border-l border-[#22223b] w-56 min-w-[200px] overflow-hidden">
@@ -203,11 +205,20 @@ export function LayerPanel({
 
       <div className="flex items-center justify-between px-3 py-2 border-b border-[#22223b] shrink-0">
         <span className="text-sm font-semibold text-slate-300">{t('layers.title')}</span>
+        <div className="flex items-center gap-1">
+        {/* Tout afficher / tout masquer : masque tout si au moins un calque est visible */}
+        <button
+          onClick={() => onSetAllVisible(layers.map(l => l.id), !anyVisible)}
+          title={anyVisible ? t('layers.hideAll') : t('layers.showAll')}
+          aria-label={anyVisible ? t('layers.hideAll') : t('layers.showAll')}
+          className="w-6 h-6 rounded text-sm flex items-center justify-center hover:bg-[#3d3d5c]"
+        >{anyVisible ? '👁' : '🙈'}</button>
         <button
           onClick={onAdd}
           title={t('layers.newLayer')}
           className="w-6 h-6 rounded bg-indigo-600 text-white text-lg leading-none flex items-center justify-center hover:bg-indigo-500"
         >+</button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
