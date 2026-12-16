@@ -146,7 +146,7 @@ export function ReportModal({ captures, captureLabels, client, session, company,
     setExportNotice(null);
     void doSave();
     try {
-      const pdf = await generatePDF(data, captures, client, session, company);
+      const pdf = await generatePDF(data, captures, client, session, company, captureLabels);
       if (session?.folderPath) {
         const dest = await savePdfToSession(pdf, session.folderPath);
         if (dest) {
