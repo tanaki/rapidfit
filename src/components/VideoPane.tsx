@@ -16,6 +16,7 @@ import { TrackingOverlay } from './TrackingOverlay';
 import { TrajectoryCanvas } from './TrajectoryCanvas';
 import { detectPose } from '../utils/detectPose';
 import { snapToDetectedPose } from '../utils/poseMapping';
+import { layerMatchesSource } from '../utils/sourceScope';
 import type { PoseFrame } from '../utils/autoCotes';
 
 /** Analyse auto des cotes : fenêtre analysée (≈ 4 tours à 90 rpm) et cadence (≈ 13 frames par tour : extrema du genou à ±2°). */
@@ -669,7 +670,11 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
                 videoRect,
                 annotationProps?.discipline && {
                   title: t('guide.title'),
-                  rows: measuredCotes(annotationProps.layers, annotationProps.discipline).map(c => ({
+                  // Toutes les cotes mesurées de la source, même si leur calque est masqué.
+                  rows: measuredCotes(
+                    annotationProps.layers.filter(l => layerMatchesSource(l, annotationProps.sourceKey ?? null)),
+                    annotationProps.discipline,
+                  ).map(c => ({
                     label: t(`guide.${c.key}`), range: formatRange(c.range), angle: c.angle, status: c.status,
                   })),
                 },

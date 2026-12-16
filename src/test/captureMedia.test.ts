@@ -26,9 +26,9 @@ describe('measuredCotes (bloc d\'angles de la capture)', () => {
     expect(measuredCotes([layer('kneeExtension', [148])], 'route')[0].status).toBe('warn');
     expect(measuredCotes([layer('kneeExtension', [160])], 'route')[0].status).toBe('error');
   });
-  it('garde l\'angle le plus proche du centre, ignore calques masqués et sans angle', () => {
+  it('garde l\'angle le plus proche du centre, inclut les calques masqués, ignore ceux sans angle', () => {
     expect(measuredCotes([layer('kneeExtension', [160, 141])], 'route')[0].angle).toBe(141);
-    expect(measuredCotes([layer('kneeExtension', [142], false)], 'route')).toEqual([]);
+    expect(measuredCotes([layer('kneeExtension', [142], false)], 'route')[0].angle).toBe(142);
     expect(measuredCotes([layer('kneeExtension', [])], 'route')).toEqual([]);
   });
 });
