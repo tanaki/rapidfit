@@ -467,6 +467,9 @@
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
     .dot.win { background: var(--win-l); }
 
+    .form-note { margin-top: 10px; font-size: 0.75rem; color: var(--muted); }
+    .form-note a { color: var(--teal); }
+
     /* ── Footer ── */
     footer {
       border-top: 1px solid var(--border);
@@ -709,6 +712,7 @@
       </div>
       <input type="hidden" name="version" id="bugVersion">
       <button type="submit" class="form-submit" id="submitBtn">Envoyer</button>
+      <p class="form-note"><span data-fr="Ces informations servent uniquement à vous répondre." data-en="This information is only used to reply to you.">Ces informations servent uniquement à vous répondre.</span> <a href="mentions-legales.html#bug" data-fr="En savoir plus" data-en="Learn more">En savoir plus</a></p>
     </form>
 
     <div class="form-feedback" id="formFeedback"></div>
@@ -718,7 +722,7 @@
 <!-- ── Footer ── -->
 <footer>
   <div class="container">
-    <p>© <span id="year"></span> Nicolas Pigelet — <a href="https://escampette.bike" style="color:var(--teal)">escampette.bike</a></p>
+    <p>© <span id="year"></span> Nicolas Pigelet — <a href="https://escampette.bike" style="color:var(--teal)">escampette.bike</a> — <a href="mentions-legales.html" style="color:var(--teal)" data-fr="Mentions légales et confidentialité" data-en="Legal notice and privacy">Mentions légales et confidentialité</a></p>
   </div>
 </footer>
 

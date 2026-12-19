@@ -16,6 +16,7 @@ FILES=(
   send-bug.php
   track.php
   config.php
+  mentions-legales.html
 )
 
 # ── Load credentials ────────────────────────────────────────────────────────
