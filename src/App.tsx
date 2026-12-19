@@ -24,6 +24,7 @@ import { AppHeader } from './components/AppHeader';
 import { useStorage } from './hooks/useStorage';
 import { UpdateBanner } from './components/UpdateBanner';
 import { preloadPoseModel } from './utils/detectPose';
+import { loadConfig, CONFIG_KEY } from './utils/videoConfig';
 import { pickCoteFrames, type PoseFrame } from './utils/autoCotes';
 
 /** Analyse auto : minimum de frames avec une pose détectée (≈ 1/4 de la fenêtre). */
@@ -123,25 +124,6 @@ function PaneColumn({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-
-const DEFAULT_CONFIG: VideoConfig = {
-  deviceId: '',
-  width: 1920, height: 1080,
-  frameRate: 60,
-  videoBitrate: 8000,
-  audioBitrate: 128,
-  audioEnabled: false,
-};
-
-const CONFIG_KEY = 'rapidfit:config';
-
-function loadConfig(): VideoConfig {
-  try {
-    const raw = localStorage.getItem(CONFIG_KEY);
-    if (raw) return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
-  } catch { /* ignore */ }
-  return DEFAULT_CONFIG;
-}
 
 export default function App() {
   const { t } = useTranslation();
@@ -779,6 +761,7 @@ export default function App() {
           onChange={c => { setConfig(c); setShowSettings(false); }}
           onClose={() => setShowSettings(false)}
           devices={devices}
+          isRecording={recorder.isRecording}
           company={company}
           onCompany={saveCompany}
         />

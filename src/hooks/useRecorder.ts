@@ -15,8 +15,10 @@ export function useRecorder() {
     (stream: MediaStream, videoBitrate: number, audioBitrate: number): void => {
       chunksRef.current = [];
 
-      // pick best supported codec
+      // H.264 d'abord : encodage matériel (VideoToolbox / Media Foundation), là où
+      // VP9 est logiciel et sature le CPU en HD. Conteneur WebM gardé (lecture/export inchangés).
       const mimeTypes = [
+        'video/webm;codecs=h264,opus',
         'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
         'video/webm',

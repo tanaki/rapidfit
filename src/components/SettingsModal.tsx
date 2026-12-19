@@ -3,19 +3,22 @@ import { useTranslation } from 'react-i18next';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import type { VideoConfig, CompanySettings } from '../types';
 import { RESOLUTIONS, FRAMERATES } from '../types';
+import { recommendedBitrate } from '../utils/videoConfig';
 
 interface Props {
   config: VideoConfig;
   onChange: (c: VideoConfig) => void;
   onClose: () => void;
   devices: MediaDeviceInfo[];
+  /** Changer de mode rouvre la caméra : interdit pendant un enregistrement. */
+  isRecording?: boolean;
   company: CompanySettings;
   onCompany: (s: CompanySettings) => void;
 }
 
 type Tab = 'video' | 'company' | 'interface';
 
-export function SettingsModal({ config, onChange, onClose, devices, company, onCompany }: Props) {
+export function SettingsModal({ config, onChange, onClose, devices, isRecording = false, company, onCompany }: Props) {
   const { t, i18n } = useTranslation();
   useEscapeKey(onClose);
   const [tab, setTab] = useState<Tab>('video');
@@ -24,6 +27,12 @@ export function SettingsModal({ config, onChange, onClose, devices, company, onC
   const logoInputRef = useRef<HTMLInputElement>(null);
 
   const update = (partial: Partial<VideoConfig>) => setLocal(prev => ({ ...prev, ...partial }));
+  // Changer de résolution/fps recale le débit sur la valeur conseillée (ajustable ensuite).
+  const updateMode = (partial: Pick<VideoConfig, 'width' | 'height' | 'frameRate'>) => setLocal(prev => {
+    const next = { ...prev, ...partial };
+    return { ...next, videoBitrate: recommendedBitrate(next.width, next.height, next.frameRate) };
+  });
+  const lockedTitle = isRecording ? t('settings.lockedWhileRecording') : undefined;
   const updateComp = (partial: Partial<CompanySettings>) => setComp(prev => ({ ...prev, ...partial }));
 
   const changeLang = (lang: string) => {
@@ -104,9 +113,10 @@ export function SettingsModal({ config, onChange, onClose, devices, company, onC
             <label className="flex flex-col gap-1">
               <span className="text-sm text-slate-400">{t('settings.resolution')}</span>
               <select
-                value={Object.entries(RESOLUTIONS).find(([, v]) => v.width === local.width)?.[0] || '1080p'}
-                onChange={e => { const r = RESOLUTIONS[e.target.value]; if (r) update({ width: r.width, height: r.height }); }}
-                className="bg-[#22223b] text-slate-200 text-sm rounded-lg px-3 py-2 border border-[#3d3d5c] outline-none">
+                value={Object.entries(RESOLUTIONS).find(([, v]) => v.width === local.width)?.[0] || '720p'}
+                onChange={e => { const r = RESOLUTIONS[e.target.value]; if (r) updateMode({ width: r.width, height: r.height, frameRate: local.frameRate }); }}
+                disabled={isRecording} title={lockedTitle}
+                className="bg-[#22223b] text-slate-200 text-sm rounded-lg px-3 py-2 border border-[#3d3d5c] outline-none disabled:opacity-50">
                 {Object.entries(RESOLUTIONS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
             </label>
@@ -115,8 +125,9 @@ export function SettingsModal({ config, onChange, onClose, devices, company, onC
               <span className="text-sm text-slate-400">{t('settings.framerate')}</span>
               <div className="flex gap-2">
                 {FRAMERATES.map(fps => (
-                  <button key={fps} onClick={() => update({ frameRate: fps })}
-                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  <button key={fps} onClick={() => updateMode({ width: local.width, height: local.height, frameRate: fps })}
+                    disabled={isRecording} title={lockedTitle}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 ${
                       local.frameRate === fps ? 'bg-indigo-600 text-white' : 'bg-[#22223b] text-slate-300 hover:bg-[#2d2d48]'
                     }`}>
                     {fps} fps

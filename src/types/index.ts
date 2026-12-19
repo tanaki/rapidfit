@@ -182,6 +182,8 @@ export interface VideoConfig {
   videoBitrate: number;
   audioBitrate: number;
   audioEnabled: boolean;
+  /** Version du schéma (migration des anciens défauts). */
+  configVersion?: number;
 }
 
 export type Discipline = 'route' | 'gravel' | 'clm' | 'vtt';

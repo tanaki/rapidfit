@@ -131,6 +131,12 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
   useEffect(() => { annotationPropsRef.current = annotationProps; }, [annotationProps]);
   const videoConstraintsRef = useRef(videoConstraints);
   videoConstraintsRef.current = videoConstraints;
+  // Change de résolution/fps → on rouvre la caméra (applyConstraints ne change pas
+  // toujours le mode capteur). Vide hors caméra pour ne pas recharger un enregistrement.
+  const cameraModeKey = source.type === 'camera' && videoConstraints
+    ? `${videoConstraints.width}x${videoConstraints.height}@${videoConstraints.frameRate}` : '';
+  // Mode réellement reçu de la caméra (peut différer du mode demandé).
+  const [liveMode, setLiveMode] = useState<string | null>(null);
   const initialTimeRef = useRef(initialTime);
   initialTimeRef.current = initialTime;
   const videoRectRef2 = useRef<VideoRect | null>(null);
@@ -391,7 +397,11 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
           video.srcObject = stream;
           video.play();
           onStreamChange?.(stream);
-          video.addEventListener('loadedmetadata', updateVideoRect, { once: true });
+          video.addEventListener('loadedmetadata', () => {
+            updateVideoRect();
+            const fps = stream.getVideoTracks()[0]?.getSettings().frameRate;
+            setLiveMode(`${video.videoWidth}×${video.videoHeight}${fps ? ` · ${Math.round(fps)} fps` : ''}`);
+          }, { once: true });
         })
         .catch(err => {
           if (!cancelled) onCameraError?.(err?.message ?? err?.name ?? 'camera-error');
@@ -401,6 +411,7 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
         streamRef.current?.getTracks().forEach(t => t.stop());
         streamRef.current = null;
         onStreamChange?.(null);
+        setLiveMode(null);
       };
     }
 
@@ -500,7 +511,7 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
     onStreamChange?.(null);
     video.srcObject = null;
     video.src = '';
-  }, [source]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [source, cameraModeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Imperative handle ───────────────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
@@ -692,11 +703,15 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
         )}
       </div>
 
-      {/* Label badge — only in split mode (when label is provided) */}
-      {label && (
+      {/* Badges bas-gauche : label (split) + mode reçu de la caméra */}
+      {(label || (source.type === 'camera' && liveMode)) && (
         <div className="absolute bottom-2 left-2 flex items-center gap-1.5 pointer-events-none" style={{ zIndex: 300 }}>
-          <span className="text-[10px] font-semibold text-white/60 bg-black/40 px-2 py-0.5 rounded-full">{label}</span>
-          {active && <span className="text-[10px] text-white bg-indigo-600/80 px-2 py-0.5 rounded-full">{t('video.active')}</span>}
+          {label && <span className="text-[10px] font-semibold text-white/60 bg-black/40 px-2 py-0.5 rounded-full">{label}</span>}
+          {label && active && <span className="text-[10px] text-white bg-indigo-600/80 px-2 py-0.5 rounded-full">{t('video.active')}</span>}
+          {source.type === 'camera' && liveMode && (
+            <span title={t('video.cameraMode')}
+              className="text-[10px] font-semibold text-white/60 bg-black/40 px-2 py-0.5 rounded-full">{liveMode}</span>
+          )}
         </div>
       )}
     </div>
