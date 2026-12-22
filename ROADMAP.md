@@ -7,14 +7,14 @@ Application de bike fitting : analyse vidéo avec annotation (angles, traits, sq
 
 ## État du projet (23/12/2026)
 
-- Version publiée : **v1.9.1** (19/12/2026)
-- Branche active : `dev`, avec un lot non publié (voir ci-dessous)
+- Version publiée : **v1.10.0** (23/12/2026)
+- Branche active : `dev`
 - À faire : Phase 6 (double caméra synchronisée), Phase 8 (avant/après entre sessions), Phase 9 (export vidéo annotée)
 - En attente : Phase 10 (`feature/google-sso`, étape 1 faite)
 - Exploration : `explore/aero-cda` — estimation de la surface frontale et de la traînée, non fusionnée
 - Publier : bump version dans `package.json` → merge `dev` sur `main` → `git tag vX.Y.Z && git push origin vX.Y.Z`
 
-### 🚧 Prochaine version — nettoyage & correctifs (sur `dev`, non publié)
+### ✅ v1.10.0 — nettoyage & correctifs
 
 **Bugs corrigés**
 - **Annotations mélangées entre clients** : créer une session, ou supprimer celle en cours, laissait ses annotations à l'écran, puis elles étaient enregistrées dans la suivante. La session quittée est maintenant sauvegardée chez elle, et la nouvelle démarre vierge (caméra et mode split conservés).
@@ -29,7 +29,7 @@ Application de bike fitting : analyse vidéo avec annotation (angles, traits, sq
 - En-tête et panneau Médias allégés ; aide remise en accord avec l'app ; traductions anglaises manquantes ajoutées.
 - Tests : `src/test/sessionSwitch.test.ts` (changement de session, suppression de calque).
 
-**À vérifier avant de publier** : caméra, enregistrement, export PDF, analyse IA et suivi sur une vraie vidéo.
+**Reste à vérifier en conditions réelles** : caméra, enregistrement, export PDF, analyse IA et suivi sur une vraie vidéo.
 
 ---
 
