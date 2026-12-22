@@ -232,7 +232,7 @@ export function TrajectoryCanvas({
             if (isLost) {
               const isDef = definitive.has(key);
               if (isDef) {
-                // Perdu définitivement : rouge plein, fixe — suggère de double-cliquer
+                // Perdu définitivement : rouge plein, fixe
                 ctx.globalAlpha  = 0.95;
                 ctx.strokeStyle  = '#ef4444';
                 ctx.fillStyle    = 'rgba(239,68,68,0.22)';

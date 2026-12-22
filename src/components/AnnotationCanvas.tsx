@@ -22,11 +22,9 @@ interface Props {
   tool: Tool;
   color: string;
   strokeWidth: number;
-  filled: boolean;
   zoom?: number;
   pan?: { x: number; y: number };
   onAddElement: (layerId: string, el: AnnotationElement) => void;
-  onEraseAt: (layerId: string, p: Point, radius: number) => void;
   onUpdateElement: (layerId: string, el: AnnotationElement) => void;
   onDeleteElement: (layerId: string, elementId: string) => void;
   onBeginDrag: () => void;
@@ -42,10 +40,10 @@ interface Props {
 }
 
 export function AnnotationCanvas({
-  layers, activeLayerId, tool, color, strokeWidth, filled,
+  layers, activeLayerId, tool, color, strokeWidth,
   zoom = 1,
   pan = { x: 0, y: 0 },
-  onAddElement, onEraseAt, onUpdateElement, onDeleteElement, onBeginDrag, onRescaleElements, videoRect, imgW = 0, imgH = 0, discipline = 'route', skeletonFacing = 'left', seedPrevVideoRect, sourceKey = null, style,
+  onAddElement, onUpdateElement, onDeleteElement, onBeginDrag, onRescaleElements, videoRect, imgW = 0, imgH = 0, discipline = 'route', skeletonFacing = 'left', seedPrevVideoRect, sourceKey = null, style,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -53,7 +51,6 @@ export function AnnotationCanvas({
   const isDownRef = useRef(false);
   const startPtRef = useRef<Point | null>(null);
   const lastPtRef = useRef<Point | null>(null);
-  const pathPtsRef = useRef<Point[]>([]);
 
   const angleRef = useRef<Point[]>([]);
   const [anglePoints, setAnglePoints] = useState<Point[]>([]);
@@ -185,8 +182,6 @@ export function AnnotationCanvas({
     );
   });
 
-  const activeLayer = layers.find(l => l.id === activeLayerId);
-
   const pt = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const raw = getCanvasPoint(e, canvasRef.current!, zoomRef.current, panRef.current);
     // If video is letterboxed, shift coords so (0,0) = top-left of video display area
@@ -213,10 +208,7 @@ export function AnnotationCanvas({
   }, [layers]);
 
   const getCursor = useCallback((p?: Point): string => {
-    if (tool !== 'select') {
-      if (tool === 'eraser') return 'cell';
-      return 'crosshair';
-    }
+    if (tool !== 'select') return 'crosshair';
     if (dragHandleRef.current && isDownRef.current) return 'grabbing';
     if (p) {
       const selLayer = layers.find(l => l.id === selectedLayerIdRef.current);
@@ -288,17 +280,12 @@ export function AnnotationCanvas({
       return;
     }
 
-    // Seule la gomme écrit dans le calque actif. Les outils de tracé (trait, angles
-    // H/V…) créent leur propre calque via onAddElement, comme l'angle libre : ils ne
-    // doivent pas être bloqués par un calque actif absent (après annuler / supprimer)
-    // ou verrouillé.
-    if (tool === 'eraser' && (!activeLayer || activeLayer.locked)) return;
-
+    // Les outils de tracé créent leur propre calque via onAddElement : ils ne doivent
+    // pas être bloqués par un calque actif absent (après annuler / supprimer) ou verrouillé.
     isDownRef.current = true;
     startPtRef.current = p;
     lastPtRef.current = p;
-    if (tool === 'pen' || tool === 'eraser') pathPtsRef.current = [p];
-  }, [tool, layers, activeLayerId, activeLayer, color, strokeWidth, onAddElement, onBeginDrag, findElementAt, pt, tol]);
+  }, [tool, layers, activeLayerId, color, strokeWidth, onAddElement, onBeginDrag, findElementAt, pt, tol]);
 
   const onMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const p = pt(e);
@@ -347,15 +334,6 @@ export function AnnotationCanvas({
     if (!isDownRef.current) return;
     const start = startPtRef.current!;
 
-    if (tool === 'eraser') { onEraseAt(activeLayerId, p, strokeWidth * 4); return; }
-
-    if (tool === 'pen') {
-      pathPtsRef.current.push(p);
-      draftRef.current = { type: 'path', id: '__draft__', points: [...pathPtsRef.current], color, strokeWidth };
-      forceRedraw(n => n + 1);
-      return;
-    }
-
     if (tool === 'skeleton') {
       // No live preview — skeleton is placed instantly on mouseUp
     }
@@ -364,11 +342,8 @@ export function AnnotationCanvas({
       draftRef.current = { type: 'hv-angle', id: '__draft__', p1: start, p2: p, color, strokeWidth, angle: computeHVAngle(start, p, mode), mode };
     }
     else if (tool === 'line')   draftRef.current = { type: 'line',    id: '__draft__', p1: start, p2: p, color, strokeWidth };
-    else if (tool === 'arrow')  draftRef.current = { type: 'arrow',   id: '__draft__', p1: start, p2: p, color, strokeWidth };
-    else if (tool === 'rect')   draftRef.current = { type: 'rect',    id: '__draft__', x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y), color, strokeWidth, filled };
-    else if (tool === 'ellipse') draftRef.current = { type: 'ellipse', id: '__draft__', cx: (start.x + p.x) / 2, cy: (start.y + p.y) / 2, rx: Math.abs(p.x - start.x) / 2, ry: Math.abs(p.y - start.y) / 2, color, strokeWidth, filled };
     forceRedraw(n => n + 1);
-  }, [tool, layers, color, strokeWidth, filled, activeLayerId, onEraseAt, onUpdateElement, getCursor, pt]);
+  }, [tool, layers, color, strokeWidth, onUpdateElement, getCursor, pt]);
 
   const onMouseUp = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (tool === 'select') {
@@ -384,11 +359,6 @@ export function AnnotationCanvas({
     const start = startPtRef.current!;
     draftRef.current = null;
 
-    if (tool === 'pen' && pathPtsRef.current.length > 1) {
-      onAddElement(activeLayerId, { type: 'path', id: uid(), points: pathPtsRef.current, color, strokeWidth });
-      pathPtsRef.current = [];
-      return;
-    }
     if (tool === 'skeleton') {
       // Clic = squelette SIMPLE, toujours (fiable, instantané, toutes sources).
       // La détection auto de pose est une option séparée (bouton dédié).
@@ -402,10 +372,7 @@ export function AnnotationCanvas({
       onAddElement(activeLayerId, { type: 'hv-angle', id: uid(), p1: start, p2: p, color, strokeWidth, angle: computeHVAngle(start, p, mode), mode });
     }
     else if (tool === 'line')    onAddElement(activeLayerId, { type: 'line',    id: uid(), p1: start, p2: p, color, strokeWidth });
-    else if (tool === 'arrow')   onAddElement(activeLayerId, { type: 'arrow',   id: uid(), p1: start, p2: p, color, strokeWidth });
-    else if (tool === 'rect')    onAddElement(activeLayerId, { type: 'rect',    id: uid(), x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y), color, strokeWidth, filled });
-    else if (tool === 'ellipse') onAddElement(activeLayerId, { type: 'ellipse', id: uid(), cx: (start.x + p.x) / 2, cy: (start.y + p.y) / 2, rx: Math.abs(p.x - start.x) / 2, ry: Math.abs(p.y - start.y) / 2, color, strokeWidth, filled });
-  }, [tool, color, strokeWidth, filled, onAddElement, getCursor, pt]);
+  }, [tool, color, strokeWidth, activeLayerId, onAddElement, getCursor, pt]);
 
   const onLeave = useCallback(() => {
     if (tool === 'select') { isDownRef.current = false; dragHandleRef.current = null; isDraggingBodyRef.current = false; }

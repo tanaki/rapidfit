@@ -4,13 +4,8 @@ import {
   drawSkeleton,
 } from './skeleton';
 
-// Re-export skeleton config so existing importers (AnnotationCanvas, etc.) need not change.
-export {
-  SKELETON_SEGMENTS,
-  SKELETON_HEAD_SEGMENT,
-  SKELETON_ANGLES,
-  defaultSkeletonPoints,
-} from './skeleton';
+// Re-export so existing importers (AnnotationCanvas, etc.) need not change.
+export { defaultSkeletonPoints } from './skeleton';
 
 // Re-export uid so existing importers (hooks, AnnotationCanvas) need not change.
 export { uid } from './uid';
@@ -502,29 +497,6 @@ export function getCanvasPoint(
 }
 
 // ── Layer rendering ───────────────────────────────────────────────────────────
-
-export function renderLayers(
-  ctx: CanvasRenderingContext2D,
-  layers: Layer[],
-  zoom = 1,
-  pan = { x: 0, y: 0 },
-  imgW = 0,
-  imgH = 0,
-) {
-  const { width: W, height: H } = ctx.canvas;
-  const { tx, ty } = contentTransform(zoom, pan, W, H);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  ctx.setTransform(zoom, 0, 0, zoom, tx, ty);
-  for (const layer of layers) {
-    if (!layer.visible) continue;
-    ctx.save();
-    ctx.globalAlpha = layer.opacity / 100;
-    for (const el of layer.elements) drawElement(ctx, el, zoom, imgW, imgH);
-    ctx.restore();
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-}
 
 export function renderLayersWithDraft(
   ctx: CanvasRenderingContext2D,

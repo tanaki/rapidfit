@@ -1,7 +1,35 @@
 # RapidFit — Roadmap & Contexte projet
 
 ## Qu'est-ce que RapidFit ?
-Application de bike fitting : analyse vidéo avec annotation (angles, traits), capture d'écran, compte rendu PDF. Utilisée par des fitters professionnels sur leur ordinateur.
+Application de bike fitting : analyse vidéo avec annotation (angles, traits, squelette, trajectoires), mesure des cotes par IA, captures, compte rendu PDF. Utilisée par des fitters professionnels sur leur ordinateur.
+
+---
+
+## État du projet (23/12/2026)
+
+- Version publiée : **v1.9.1** (19/12/2026)
+- Branche active : `dev`, avec un lot non publié (voir ci-dessous)
+- À faire : Phase 6 (double caméra synchronisée), Phase 8 (avant/après entre sessions), Phase 9 (export vidéo annotée)
+- En attente : Phase 10 (`feature/google-sso`, étape 1 faite)
+- Exploration : `explore/aero-cda` — estimation de la surface frontale et de la traînée, non fusionnée
+- Publier : bump version dans `package.json` → merge `dev` sur `main` → `git tag vX.Y.Z && git push origin vX.Y.Z`
+
+### 🚧 Prochaine version — nettoyage & correctifs (sur `dev`, non publié)
+
+**Bugs corrigés**
+- **Annotations mélangées entre clients** : créer une session, ou supprimer celle en cours, laissait ses annotations à l'écran, puis elles étaient enregistrées dans la suivante. La session quittée est maintenant sauvegardée chez elle, et la nouvelle démarre vierge (caméra et mode split conservés).
+- **Image non restaurée** : une capture affichée dans un panneau (A ou B) est réaffichée à la réouverture de la session.
+- **Trajectoires** : un seul calque par trajectoire, et le tracé est bien enregistré.
+- **Suppression de calque** : le calque actif suivant est toujours un calque de la vidéo affichée.
+- **Suivi** : l'écouteur `play` est retiré à chaque arrêt ou redémarrage.
+- **Médias** : durée des vidéos importées affichée en `mm:ss`.
+
+**Nettoyage**
+- Retrait des outils inaccessibles (stylo, flèche, rectangle, ellipse, gomme), des composants `ZoomPane` et `BikeMeasurementDiagram`, de fichiers et traductions inutilisés. Les anciens dessins restent affichés.
+- En-tête et panneau Médias allégés ; aide remise en accord avec l'app ; traductions anglaises manquantes ajoutées.
+- Tests : `src/test/sessionSwitch.test.ts` (changement de session, suppression de calque).
+
+**À vérifier avant de publier** : caméra, enregistrement, export PDF, analyse IA et suivi sur une vraie vidéo.
 
 ---
 
@@ -11,7 +39,7 @@ Application de bike fitting : analyse vidéo avec annotation (angles, traits), c
 - **Tests** : Vitest + Testing Library
 - **Distribution** : electron-builder → GitHub Releases (auto-update via electron-updater)
 - **Node requis** : v23 (`nvm use 23`)
-- **Repo** : GitHub privé `tanaki/rapidfit`
+- **Repo** : GitHub public `tanaki/rapidfit` (les mises à jour se téléchargent sans token)
 - **Branche de dev** : `dev` → merge sur `main` → tag `vX.Y.Z` pour release
 
 ## Commandes clés
@@ -193,18 +221,18 @@ Tableau de référence des angles/cotes à mesurer selon la discipline du client
 5. **i18n** : labels FR/EN pour chaque mesure
 
 ### Ce qui est fait ✅
-- `src/data/referenceAngles.ts` : données par discipline (route/gravel/clm/vtt), `findClosestRow`, `getStatus`
-- `src/components/GuidePanel.tsx` : panneau latéral 256px, tableau cotes + section angles mesurés avec badge vert/orange/rouge
-- `src/App.tsx` : extraction `AngleElement` des calques actifs, `<GuidePanel>` togglé par le bouton Guides existant
+- `src/data/referenceAngles.ts` : données par discipline (route/gravel/clm/vtt), `getRange`, `getBestAngle`
+- `src/components/LayerPanel.tsx` (`CotesSection`) : guide des cotes en haut du panneau latéral, badge vert/jaune/rouge (l'ancien `GuidePanel.tsx` n'existe plus)
+- Clic sur une cote : la lie au calque actif, ou va au moment de la mesure si elle est déjà mesurée
 - i18n FR + EN : toutes les clés `guide.*`
 
 ### Fichiers créés/modifiés
 ```
 src/data/referenceAngles.ts     données de référence + logique de statut
-src/components/GuidePanel.tsx   composant panneau
+src/components/LayerPanel.tsx   guide des cotes (CotesSection)
 src/locales/fr.json             clés guide.*
 src/locales/en.json             clés guide.*
-src/App.tsx                     intégration (import AngleElement + GuidePanel)
+src/App.tsx                     intégration
 ```
 
 ### Notes métier intégrées
@@ -212,7 +240,7 @@ src/App.tsx                     intégration (import AngleElement + GuidePanel)
 - Hanche / Tronc / Épaule : valeurs endurance affichées, note compétition en sous-label
 - Cheville genou fléchi : `~110°` affiché comme plage 105–115° avec flag `approx`
 - Alignement tubérosité tibiale : ligne "vérification visuelle" (non mesurable)
-- Matching mesure réelle → par proximité de centre de plage sur la discipline active
+- Une cote est liée explicitement à un calque (`coteKey`)
 
 ---
 
@@ -247,7 +275,6 @@ electron/preload.ts                    exposition des 4 nouveaux IPC
 src/hooks/useCompany.ts                hook load/save paramètres entreprise
 src/hooks/useSessions.ts               saveReport, loadReport
 src/components/SettingsModal.tsx       section Entreprise (nom, sous-titre, logo)
-src/components/BikeMeasurementDiagram.tsx  SVG vélo avec annotations A-M + insets cintre/potence
 src/components/ReportModal.tsx         redesign complet (7 sections accordéon + PDF)
 src/App.tsx                            branché useCompany + chargement report.json
 ```
@@ -264,16 +291,12 @@ src/App.tsx                            branché useCompany + chargement report.j
 - Header PDF redesigné (3 colonnes : logo | infos | date)
 - Hauteur image bike-diagram calculée sur les dimensions réelles du PNG
 - Image bike-diagram.png intégrée dans le PDF
-- `public/bike-diagram.png` à fournir par l'utilisateur (slot prêt, SVG en fallback)
-
-### Dernière version taguée : v1.5.6 — version courante sur dev : v1.5.6
 
 ### Plan d'action original (archivé)
 
 **5.1 PDF enrichi**
 - Template : infos client, date, discipline, tableau des mesures, captures avec légendes
 - Logo + coordonnées de l'entreprise
-- `jspdf` + `html2canvas` déjà installés
 
 **5.2 Envoi mail**
 - `nodemailer` dans le process main Electron (IPC)
@@ -287,7 +310,7 @@ src/App.tsx                            branché useCompany + chargement report.j
 
 ---
 
-## ✅ Post-Phase 5 — Stabilisation & polissage (v1.4.0, non tagué)
+## ✅ Post-Phase 5 — Stabilisation & polissage (v1.4.0)
 
 ### Corrections de bugs
 
@@ -297,7 +320,7 @@ src/App.tsx                            branché useCompany + chargement report.j
 - **Erreurs TypeScript** : les 3 erreurs `TS6133` (unused) ci-dessus, maintenant zéro erreur
 - **`bike-diagram.png` absent du PDF packagé** : `window.location.origin = "null"` en `file://` → URL invalide. Fix : IPC `app:get-asset-path` + `getAppAssetUrl()` utilise le file server local en production
 - **Caméra non détectée sur autre ordinateur** (USB / iPhone Continuity Camera) :
-  - `{ exact: deviceId }` → `{ ideal: deviceId }` dans `useCamera.ts` (fallback si deviceId inconnu)
+  - `{ exact: deviceId }` → `{ ideal: deviceId }` dans `useCamera.ts` (fallback si deviceId inconnu ; repassé en `exact` en v1.6.1 pour les caméras virtuelles)
   - `useDevices` : `enumerateDevices()` en premier (fonctionne en Electron sans probe), probe seulement si labels vides — l'ancienne probe `getUserMedia` comme seule stratégie échouait silencieusement
   - `setPermissionCheckHandler` / `RequestHandler` élargis à `'camera'` et `'microphone'` (Electron 42 / Chromium 130)
 
@@ -305,7 +328,7 @@ src/App.tsx                            branché useCompany + chargement report.j
 
 - **Source image dans les panes** : clic sur une miniature de capture → affichée dans la pane active (ou splitview B) ; import PNG/JPG/WebP → crée une Capture ; `SourceSelector` liste les captures comme source ; `VideoPane` rend `<img>` avec `object-contain` + canvas d'annotations au-dessus ; persistance dans `session-state.json`
 - **Zoom trackpad moins sensible** : détection trackpad (`deltaMode=0 && |deltaY|<40`) → delta proportionnel `×0.008` au lieu de saut fixe `±0.25` par event
-- **Renommage calque au clic sur cote** : clic sur une ligne du guide des cotes → `findBestAngleForRow` identifie l'angle le plus proche → calque renommé avec le libellé i18n de la cote (annulable Ctrl+Z)
+- **Renommage calque au clic sur cote** : clic sur une ligne du guide des cotes → calque actif lié à la cote et renommé avec son libellé (non annulable par Ctrl+Z)
 - **Bouton ↺ Actualiser les caméras** : dans chaque SourceSelector, permet de re-scanner sans redémarrer l'app (utile si caméra branchée après démarrage ou TCC accordé mid-session)
 
 ### Fichiers principaux touchés
@@ -352,13 +375,13 @@ src/types/index.ts           Recording.syncT0?: number
 
 ---
 
-## ✅ Phase 7 — Suivi de points (tracking) — TERMINÉE (v1.5.26)
+## ✅ Phase 7 — Suivi de points (tracking) — TERMINÉE (v1.6.0)
 
 ### Objectif
 Suivre le déplacement d'un point anatomique frame par frame sur une vidéo pour visualiser la trajectoire du mouvement — ex. pied/cheville sur un tour de pédalage complet, pour détecter si le pédalage est rond/ovale, régulier ou avec des compensations.
 
 ### Ce que ça apporte au fitter
-- Tracé de la trajectoire réelle du pied en ellipse (ou pas)
+- Tracé de la trajectoire réelle du pied (forme lue à l'œil)
 - Détection d'asymétrie gauche/droite (Split mode)
 - Visualisation de la régularité du pédalage tour par tour
 - Exportable en PNG dans le compte rendu PDF
@@ -375,55 +398,44 @@ Suivre le déplacement d'un point anatomique frame par frame sur une vidéo pour
   - Zoom / pan → `drawImage` repositionne sans redraw
   - Drift couleur : `segmentColor(base, globalIdx)` — s'éclaircit sur 1800 frames (~60 s), stable
 - Crosshair dynamique (cercle + 4 ticks) au dernier point tracké
-- Buffer tournant `MAX_HISTORY = 64` (suffisant pour dessin incrémental — pas de stockage de toute l'historique)
+- Tous les points sont conservés, puis figés dans le calque à chaque pause : la trajectoire est enregistrée avec la session
 - `TrackingState.source: 'skeleton' | 'trajectory' | null` — découplage complet :
   - Bandeau "Stop tracking" et bouton crosshair n'apparaissent que pour `source === 'skeleton'`
 - Touche Espace → play/pause vidéo (plus de pan temporaire)
-- Tests : 17 tests Vitest (`segmentColor`, `useTracking` complet)
+- Tests : `src/test/trajectory.test.ts`
 
 ### Ce qui est fait ✅ (complet)
 
 **Niveau 1 — Feedback temps réel**
 - RAF s'arrête sur pause vidéo, redémarre sur `play` (listener stocké et retiré proprement)
 - Indicateurs visuels par joint : anneau rouge pulsant (perdu récemment), anneau rouge fixe (perdu définitivement après 30 frames consécutives), anneau orange (confiance < 0.6)
-- `definitiveLostRef: Set<SkeletonKey>` — double-clic sur un joint définitivement perdu reseede depuis la position du squelette dessiné
 
-**Niveau 2 — Correction manuelle (drag)**
-- Overlay invisible au-dessus du canvas tracking (zIndex 65)
-- Détection du joint le plus proche dans un rayon de 20px écran
-- Drag → fantôme blanc semi-transparent ; relâcher → `updateSkeletonPoint` reseede le worker
-- Double-clic → reset au squelette dessiné (utile pour joints définitivement perdus)
-- Curseur `grab` / `grabbing` contextuel
-
-**Niveau 3 — Analyse trajectoire (Phase 7)**
-- `allPoints: {x,y}[]` dans chaque `TrajectoryEntry` — illimité, pour l'analyse (distinct du buffer tournant MAX_HISTORY = 64 pour le dessin)
-- `src/utils/ellipseFit.ts` : ajustement PCA — centre, demi-axes a/b, orientation, circularité (b/a), régularité (1 - CV distances normalisées)
-- Ellipse dessinée en tirets (dashed) par-dessus chaque trajectoire dès 20 points accumulés
-- Label flottant : `XX% · N pts` (circularité + nombre de points) positionné au-dessus de l'ellipse
-- Tests : 28 tests Vitest (segmentColor, useTracking, fitEllipse)
+**Retiré en v1.6.0**
+- Correction d'un joint à la volée (glisser / double-clic) : arrêter le suivi, déplacer le point avec Sélection, relancer
+- Ellipse PCA et indicateurs de circularité / régularité
 
 ### Plan d'action initial (archivé)
 1. Outil "tracking" dans la Toolbar ✅
 2. Pose d'un point sur la vidéo ✅ (outil trajectoire)
 3. Propagation semi-auto (tracking LK) ✅
 4. Visualisation trajectoire ✅
-5. Analyse ellipse / régularité ✅
+5. Analyse ellipse / régularité ❌ (réalisée puis retirée en v1.6.0)
 6. Export PNG → PDF ✅ (via capture d'écran existante)
 
 ---
 
-## ⏳ Phase 3-bis — Gestion clients améliorée
+## ✅ Phase 3-bis — Gestion clients améliorée (TERMINÉE — v1.7.0)
 
 ### Objectif
 Quand la base clients grossit, le dropdown actuel (tous les clients + toutes leurs sessions) devient illisible. Il faut recentrer l'UI sur le client actif et offrir une recherche par nom pour naviguer vers un autre client.
 
-### Plan d'action
+### Ce qui est fait ✅
 1. **Client actif** : le dropdown ne liste que les sessions du client courant — plus besoin de tout afficher
 2. **Recherche à la demande** : clic sur le nom du client dans le header → le nom se transforme en champ de texte (inline, même emplacement), focus automatique, filtre la liste de clients en temps réel
 3. **Résultat de recherche** : sélectionner un client ferme la recherche, affiche ses sessions, charge la plus récente
 4. **Fermeture** : Escape ou clic extérieur annule la recherche et restaure le nom affiché
 
-### Fichiers à modifier
+### Fichiers principaux
 ```
 src/components/SessionSelector.tsx   refonte dropdown (client actif + recherche)
 src/hooks/useSessions.ts             accès à la liste complète des clients pour la recherche
@@ -501,8 +513,7 @@ Problème externe (process macOS bloqué — `VDCAssistant` / `avconferenced`).
 
 ### Fix appliqué
 - `systemPreferences.askForMediaAccess('camera')` appelé au démarrage Electron (macOS TCC)
-- IPC `camera:request-access` + `camera:get-status` exposés dans le preload
-- `useCamera.ts` : appelle `cameraRequestAccess` avant `getUserMedia` + affiche `ErrorName: message` pour distinguer `NotAllowedError` vs `NotFoundError`
+- Les IPC `camera:request-access` / `camera:get-status` ont été retirés : plus rien ne les appelait
 - `setPermissionCheckHandler` + `setPermissionRequestHandler` déjà en place (couche Electron)
 
 ---
@@ -512,25 +523,25 @@ Problème externe (process macOS bloqué — `VDCAssistant` / `avconferenced`).
 | Sujet | Décision |
 |-------|----------|
 | Distribution updates | GitHub Releases + `GITHUB_TOKEN` built-in (pas de PAT) |
-| Build CI | GitHub Actions, Node 22, `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true`, `windows-2022` |
+| Build CI | GitHub Actions, Node 24, `windows-2022`, build Windows après le build Mac |
 | Coordonnées annotations | Espace vidéo (`useVideoRect`) — corrigé pour letterbox `object-contain` |
 | Icônes Electron | `@resvg/resvg-js` → PNG → `iconutil` (icns) + `png-to-ico` (ico) |
 | Tests | Vitest + Testing Library, setup dans `src/test/setup.ts` |
-| Versions Node | `.nvmrc` = 23, CI = 22 |
+| Versions Node | `.nvmrc` = 23, CI = 24 |
 
 ---
 
 ## Problèmes ESLint connus (préexistants, non bloquants)
 
-Ces erreurs existaient avant la Phase 1 et ne bloquent pas le build ni les tests :
-- `react-hooks/refs` dans `useLayers.ts`, `RecordingBar.tsx`, `ZoomPane.tsx`
-- `react-hooks/set-state-in-effect` dans `AnnotationCanvas.tsx`, `useCamera.ts`
-- `no-unused-expressions` dans `ReportModal.tsx`, `VideoPane.tsx`
-- `react-refresh/only-export-components` dans `Toolbar.tsx`
+45 problèmes au 23/12/2026 (`npm run lint`), non bloquants pour le build et les tests :
+- `react-hooks/refs` (25) : `App.tsx`, `PanePlayer.tsx`, `ReportModal.tsx`, `VideoPane.tsx`, `useAppMedia.ts`, `useLayers.ts`
+- `react-hooks/set-state-in-effect` (5) : `AnnotationCanvas.tsx`, `useAppSession.ts`, `useCamera.ts`, `useSessions.ts`
+- `react-hooks/immutability` (4) : `App.tsx`, `useAppSession.ts`, `useTracking.ts`
+- Le reste : `preserve-manual-memoization`, `only-export-components`, variables inutilisées
 
 ---
 
-## ✅ Post-Phase 5 — Session bugfix & polish (v1.5.16+, non tagué)
+## ✅ Post-Phase 5 — Session bugfix & polish (v1.5.17)
 
 ### Fixes split view / player
 - **PanePlayer** : nouveau composant player indépendant par pane (seekbar + play/pause + frame step). En mode normal et split, chaque pane a son propre player sous la vidéo. La RecordingBar ne contient plus de player.
@@ -568,14 +579,22 @@ Ces erreurs existaient avant la Phase 1 et ne bloquent pas le build ni les tests
 
 ---
 
-## État Git
+## ✅ Versions 1.5.18 → 1.9.1 (juin – décembre 2026)
 
-```
-Branche active : dev
-Dernière version taguée : v1.5.16
-Version courante sur dev : v1.6.0 (non tagué — prêt pour release)
-Pour publier : bump version dans package.json → git tag vX.Y.Z && git push origin vX.Y.Z
-```
+| Version | Contenu principal |
+|---------|-------------------|
+| 1.5.18 – 1.5.26 | Squelette cycliste, guide Douleurs & Réglages (FR/EN), Échap sur les modales, progression des mises à jour |
+| 1.6.0 – 1.6.3 | Suivi Lucas-Kanade et outil Trajectoire, enregistrement sur le panneau actif, qualité caméra native |
+| 1.7.0 – 1.7.7 | Sauvegarde automatique et à la fermeture, recherche client, repères de temps par calque, annotations rattachées à leur source, illustrations du guide, aspect vidéo respecté |
+| 1.7.8 – 1.7.10 | Lien capture → moment de la vidéo, imports persistants, squelette simple garanti au clic |
+| 1.7.11 | Numérotation des calques, PDF allégé et copié dans `reports/`, panneau Médias rouvert dans son dernier état |
+| 1.7.12 | Renommage persistant des captures, bloc d'angles sur les captures, noms dans le PDF, compteur anonyme d'installations |
+| 1.7.13 | Vérification des mises à jour au démarrage puis toutes les 24 h |
+| 1.8.0 | Squelette recalé automatiquement sur la pose détectée (MediaPipe, hors ligne) |
+| 1.9.0 | Analyse auto des cotes par IA, navigation par cote, récap avant/après dans le compte rendu |
+| 1.9.1 | Réglages caméra appliqués en direct, 720p30 par défaut, enregistrement H.264 |
+
+---
 
 ## Décisions techniques Phase 3 (ajouts)
 

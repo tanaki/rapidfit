@@ -7,7 +7,6 @@ interface Props {
   isRecording: boolean;
   isPaused: boolean;
   elapsed: number;
-  isLiveMode: boolean;
   canRecord: boolean; // pane actif en caméra (A ou B)
   onStartRecording: () => void;
   onPauseRecording: () => void;
@@ -22,7 +21,7 @@ interface Props {
 
 export function RecordingBar({
   isRecording, isPaused, elapsed,
-  isLiveMode: _isLiveMode, canRecord,
+  canRecord,
   onStartRecording, onPauseRecording, onStopRecording,
   onImportVideo, onLiveMode,
   captureCount, recordingCount, showMedia, onToggleMedia,

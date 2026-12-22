@@ -51,12 +51,6 @@ export function useLayers(initialName = 'Calque 1') {
     setLayers(prev => { pushHistory(prev); return fn(prev); });
   }, [pushHistory]);
 
-  const addElement = useCallback((layerId: string, el: AnnotationElement) => {
-    updateLayers(prev => prev.map(l =>
-      l.id === layerId ? { ...l, elements: [...l.elements, el] } : l
-    ));
-  }, [updateLayers]);
-
   // Crée automatiquement un nouveau calque pour chaque annotation
   const addElementOnNewLayer = useCallback((el: AnnotationElement, cueTime?: number, sourceKey?: string) => {
     const newLayer = makeLayer(nextLayerName(defaultTemplate(), layers, sourceKey));
@@ -80,25 +74,16 @@ export function useLayers(initialName = 'Calque 1') {
     setActiveLayerId(created[0].id);
   }, [updateLayers]);
 
-  /** Crée un calque nommé vide ; retourne l'id du calque.
+  /** Crée un calque nommé contenant `el` ; retourne l'id du calque.
    *  Si `name` contient `{n}`, il est remplacé par le prochain numéro libre. */
-  const addNamedLayer = useCallback((name: string, sourceKey?: string): string => {
+  const addNamedLayer = useCallback((name: string, el: AnnotationElement, cueTime?: number, sourceKey?: string): string => {
     const newLayer = makeLayer(name.includes('{n}') ? nextLayerName(name, layers, sourceKey) : name);
     setHistory(h => [...h.slice(-49), layers]);
     setFuture([]);
-    setLayers(prev => [...prev, { ...newLayer, sourceKey }]);
+    setLayers(prev => [...prev, { ...newLayer, elements: [el], cueTime, sourceKey }]);
     setActiveLayerId(newLayer.id);
     return newLayer.id;
   }, [layers]);
-
-  const eraseAt = useCallback((layerId: string, p: { x: number; y: number }, radius: number) => {
-    setLayers(prev => prev.map(l => {
-      if (l.id !== layerId) return l;
-      return { ...l, elements: l.elements.filter(el =>
-        el.type !== 'path' || !el.points.some(pt => Math.hypot(pt.x - p.x, pt.y - p.y) < radius)
-      )};
-    }));
-  }, []);
 
   const updateElement = useCallback((layerId: string, el: AnnotationElement) => {
     setLayers(prev => prev.map(l =>
@@ -137,24 +122,19 @@ export function useLayers(initialName = 'Calque 1') {
     });
   }, [layers]);
 
-  const clearActiveLayer = useCallback(() => {
-    updateLayers(prev => prev.map(l =>
-      l.id === activeLayerId ? { ...l, elements: [] } : l
-    ));
-  }, [updateLayers, activeLayerId]);
-
   const layerActions = {
     onAdd: () => {
       const l = makeLayer(nextLayerName(defaultTemplate(), layers));
       setLayers(prev => [...prev, l]);
       setActiveLayerId(l.id);
     },
-    onDelete: (id: string) => {
-      if (layers.length <= 1) return;
+    /** `sourceKey` : source affichée. On garde toujours un calque pour elle, et le calque
+     *  actif suivant est l'un des siens, jamais celui (masqué) d'une autre vidéo. */
+    onDelete: (id: string, sourceKey: string | null) => {
+      const next = layers.find(l => l.id !== id && layerMatchesSource(l, sourceKey));
+      if (!next) return;
       updateLayers(prev => prev.filter(l => l.id !== id));
-      if (activeLayerId === id) {
-        setActiveLayerId(layers.find(l => l.id !== id)?.id ?? '');
-      }
+      if (activeLayerId === id) setActiveLayerId(next.id);
     },
     onToggleVisible: (id: string) =>
       setLayers(prev => prev.map(l => l.id === id ? { ...l, visible: !l.visible } : l)),
@@ -208,8 +188,8 @@ export function useLayers(initialName = 'Calque 1') {
   return {
     layers, activeLayerId, setActiveLayerId,
     history, future,
-    addElement, addElementOnNewLayer, addNamedLayer, eraseAt, updateElement, deleteElement, beginDrag,
-    undo, redo, clearActiveLayer, importLayers, rescaleElements, addCoteLayers,
+    addElementOnNewLayer, addNamedLayer, updateElement, deleteElement, beginDrag,
+    undo, redo, importLayers, rescaleElements, addCoteLayers,
     layerActions,
   };
 }

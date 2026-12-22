@@ -213,10 +213,9 @@ export function useSessions() {
     if (api && session.folderPath) {
       await api.sessionsDeleteSession({ sessionFolderPath: session.folderPath });
     }
-    let wasActive = false;
+    const wasActive = state.activeSession?.id === session.id;
     setState(s => {
       const remaining = (s.sessionsByClient[session.clientId] ?? []).filter(x => x.id !== session.id);
-      wasActive = s.activeSession?.id === session.id;
       return {
         ...s,
         sessionsByClient: { ...s.sessionsByClient, [session.clientId]: remaining },
@@ -225,16 +224,15 @@ export function useSessions() {
       };
     });
     return wasActive;
-  }, []);
+  }, [state.activeSession]);
 
   const deleteClient = useCallback(async (client: Client): Promise<boolean> => {
     const api = getAPI();
     if (api) {
       await api.sessionsDeleteClient({ clientId: client.id, folderPath: client.folderPath });
     }
-    let wasActive = false;
+    const wasActive = state.activeClient?.id === client.id;
     setState(s => {
-      wasActive = s.activeClient?.id === client.id;
       const newSBC = { ...s.sessionsByClient };
       delete newSBC[client.id];
       return {
@@ -246,7 +244,7 @@ export function useSessions() {
       };
     });
     return wasActive;
-  }, []);
+  }, [state.activeClient]);
 
   const loadSessionAssets = useCallback(async (
     session: Session,

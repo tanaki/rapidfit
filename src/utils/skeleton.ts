@@ -25,18 +25,6 @@ export const SKELETON_ANGLES: [SkeletonKey, SkeletonKey, SkeletonKey][] = [
   ['ankle',    'knee',     'toes'],
 ];
 
-/** French label for each joint */
-export const SKELETON_LABELS: Record<SkeletonKey, string> = {
-  shoulder: 'Épaule',
-  elbow:    'Coude',
-  wrist:    'Poignet',
-  hip:      'Hanche',
-  knee:     'Genou',
-  ankle:    'Cheville',
-  toes:     'Orteils',
-  head:     'Tête',
-};
-
 // ── Default positions ─────────────────────────────────────────────────────────
 
 /**

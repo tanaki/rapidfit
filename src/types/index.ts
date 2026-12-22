@@ -3,17 +3,12 @@ export type Point = { x: number; y: number };
 export type Tool =
   | 'pan'
   | 'select'
-  | 'pen'
   | 'line'
-  | 'arrow'
-  | 'rect'
-  | 'ellipse'
   | 'angle'
   | 'h-angle'
   | 'v-angle'
   | 'skeleton'
-  | 'trajectory'
-  | 'eraser';
+  | 'trajectory';
 
 export interface PathElement {
   type: 'path';
@@ -165,9 +160,7 @@ export interface Capture {
   sourceTime?: number;       // video currentTime (seconds) at capture moment
 }
 
-export type AppMode = 'capture' | 'playback';
 
-export type PaneSourceType = 'camera' | 'recording' | 'image' | 'none';
 export type PaneSource =
   | { type: 'camera'; deviceId: string }
   | { type: 'recording'; recording: Recording }

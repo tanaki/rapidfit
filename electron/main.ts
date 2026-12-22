@@ -478,22 +478,6 @@ ipcMain.handle('app:get-asset-path', (_e, name: string) =>
   path.join(app.getAppPath(), 'dist', name),
 );
 
-// ── Camera IPC ────────────────────────────────────────────────────────────────
-
-ipcMain.handle('camera:request-access', async () => {
-  if (process.platform === 'darwin') {
-    return systemPreferences.askForMediaAccess('camera');
-  }
-  return true;
-});
-
-ipcMain.handle('camera:get-status', () => {
-  if (process.platform === 'darwin') {
-    return systemPreferences.getMediaAccessStatus('camera');
-  }
-  return 'granted';
-});
-
 // ── Sessions IPC ──────────────────────────────────────────────────────────────
 
 ipcMain.handle('sessions:list', async () => {

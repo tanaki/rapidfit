@@ -13,9 +13,9 @@ function Harness({ tool }: { tool: Tool }) {
   return (
     <AnnotationCanvas
       layers={ls.layers} activeLayerId={ls.activeLayerId} tool={tool}
-      color="#f00" strokeWidth={2} filled={false}
+      color="#f00" strokeWidth={2}
       onAddElement={(_, el) => ls.addElementOnNewLayer(el)}
-      onEraseAt={() => {}} onUpdateElement={() => {}} onDeleteElement={() => {}} onBeginDrag={() => {}}
+      onUpdateElement={() => {}} onDeleteElement={() => {}} onBeginDrag={() => {}}
     />
   );
 }
@@ -49,7 +49,7 @@ describe.each(['h-angle', 'v-angle'] as const)('outil %s', tool => {
     expect(hvLayers()).toHaveLength(1);
     // Suppression du calque : repli sur un calque verrouillé.
     act(() => api.layerActions.onToggleLock(api.layers[0].id));
-    act(() => api.layerActions.onDelete(api.activeLayerId));
+    act(() => api.layerActions.onDelete(api.activeLayerId, null));
     drag(canvas, 100);
     expect(hvLayers()).toHaveLength(1);
     expect(api.layers).toHaveLength(2);

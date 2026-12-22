@@ -52,6 +52,8 @@ export function useTracking({ videoRef, onUpdateSkeleton }: UseTrackingOptions) 
   const lostFramesRef         = useRef<Map<SkeletonKey, number>>(new Map());
   const definitiveLostRef     = useRef<Set<SkeletonKey>>(new Set());
 
+  const removePlayListenerRef = useRef<(() => void) | null>(null);
+
   // ── Nettoyage ─────────────────────────────────────────────────────────────
 
   const stopLoop = useCallback(() => {
@@ -60,6 +62,8 @@ export function useTracking({ videoRef, onUpdateSkeleton }: UseTrackingOptions) 
 
   const destroyWorker = useCallback(() => {
     stopLoop();
+    removePlayListenerRef.current?.();
+    removePlayListenerRef.current = null;
     workerRef.current?.terminate();
     workerRef.current = null;
     lostJointsRef.current.clear();
@@ -176,21 +180,17 @@ export function useTracking({ videoRef, onUpdateSkeleton }: UseTrackingOptions) 
       }
     };
     video?.addEventListener('play', onPlay);
-    // Stocker le handler pour le retirer au destroyWorker suivant
-    (workerRef.current as unknown as { _onPlay?: () => void })._onPlay = onPlay;
+    // Retiré par destroyWorker : arrêt, redémarrage, erreur ou démontage.
+    removePlayListenerRef.current = () => video?.removeEventListener('play', onPlay);
 
     setState({ mode: 'active', source, error: null });
   }, [destroyWorker, loop, videoRef]);
 
-  // Retirer l'écouteur 'play' à l'arrêt du tracking
   const stopTracking = useCallback(() => {
-    const video = videoRef.current;
-    const w = workerRef.current as unknown as { _onPlay?: () => void } | null;
-    if (video && w?._onPlay) video.removeEventListener('play', w._onPlay);
     destroyWorker();
     trajectoryHistoryRef.current.clear();
     setState({ mode: 'off', source: null, error: null });
-  }, [destroyWorker, videoRef]);
+  }, [destroyWorker]);
 
   /** Ajoute un point libre au tracking. La clé = ID du calque associé. */
   const addFreePoint = useCallback((natX: number, natY: number, key: string, color: string, elementId: string) => {

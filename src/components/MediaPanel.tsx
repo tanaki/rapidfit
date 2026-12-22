@@ -89,11 +89,6 @@ function CaptureCard({
         ) : (
           <div className="absolute inset-0 hidden group-hover:flex items-center justify-center gap-1.5 bg-black/60">
             <button
-              onClick={e => { e.stopPropagation(); onSelect(); }}
-              title={t('recording.view', 'Afficher')}
-              className="w-6 h-6 flex items-center justify-center rounded bg-white/10 hover:bg-white/25 text-white text-xs transition-colors"
-            >👁</button>
-            <button
               onClick={e => { e.stopPropagation(); setEditing(true); }}
               title={t('media.rename')}
               aria-label={t('media.rename')}

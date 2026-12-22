@@ -401,28 +401,26 @@ export default function App() {
     return {
       layers: layersForCanvas(ls.layers, srcKey),
       activeLayerId: ls.activeLayerId,
-      tool, color, strokeWidth: 2, filled: false,
+      tool, color, strokeWidth: 2,
       onAddElement: (_: string, el: AnnotationElement) => {
         const cue = isLiveMode ? undefined : currentTime;
         ls.addElementOnNewLayer(el, cue, srcKey ?? undefined);
-        if (el.type === 'line' || el.type === 'arrow' || el.type === 'angle' || el.type === 'hv-angle' || el.type === 'skeleton' || el.type === 'path') {
+        if (el.type === 'line' || el.type === 'angle' || el.type === 'hv-angle' || el.type === 'skeleton') {
           advanceColor();
         }
       },
-      onEraseAt: ls.eraseAt,
       onUpdateElement: ls.updateElement,
       onDeleteElement: ls.deleteElement,
       onBeginDrag: ls.beginDrag,
       onRescaleElements: (sx: number, sy: number) => ls.rescaleElements(sx, sy, srcKey),
-      onAddNamedLayer: (name: string) => ls.addNamedLayer(name, srcKey ?? undefined),
+      onAddNamedLayer: (name: string, el: AnnotationElement) =>
+        ls.addNamedLayer(name, el, isLiveMode ? undefined : currentTime, srcKey ?? undefined),
       discipline: sessions.activeSession?.discipline ?? 'route',
       skeletonFacing,
       seedPrevVideoRect: seedVR ?? null,
       sourceKey: srcKey,
     };
   }
-
-  const activeLayerName = activeLayers.layers.find(l => l.id === activeLayers.activeLayerId)?.name ?? '—';
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   // Refs to avoid stale closures — always reflect current values without
@@ -509,8 +507,6 @@ export default function App() {
           onDeleteClient: appSession.handleDeleteClient,
         }}
         splitMode={splitMode}
-        activePaneIndex={activePaneIndex}
-        activeLayerName={activeLayerName}
         isLiveMode={isLiveMode}
         cameraIsActive={cameraIsActive}
         cameraError={cameraError}
@@ -649,6 +645,7 @@ export default function App() {
           activeLayerId={activeLayers.activeLayerId}
           onSelect={activeLayers.setActiveLayerId}
           {...activeLayers.layerActions}
+          onDelete={id => activeLayers.layerActions.onDelete(id, activeSrcKey)}
           cotesProps={sessions.activeSession ? {
             discipline: sessions.activeSession.discipline,
             // Uniquement les calques de la source affichée : un calque d'une autre
@@ -722,7 +719,6 @@ export default function App() {
         isRecording={recorder.isRecording}
         isPaused={recorder.isPaused}
         elapsed={recorder.elapsed}
-        isLiveMode={isLiveMode}
         canRecord={isLiveMode || (splitMode && activePaneIsB && paneBSource.type === 'camera')}
         onStartRecording={handleStartRecording}
         onPauseRecording={recorder.isPaused ? recorder.resume : recorder.pause}

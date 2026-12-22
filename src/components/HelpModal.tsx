@@ -159,11 +159,13 @@ export function HelpModal({ onClose }: Props) {
               ['V', '⊙', t('help.tool_select'),   t('help.tool_select_desc')],
               ['L', '╱', t('help.tool_line'),     t('help.tool_line_desc')],
               ['G', '∠', t('help.tool_angle'),    t('help.tool_angle_desc')],
-              ['S', '🦴', t('help.tool_skeleton'), t('help.tool_skeleton_desc')],
-              ['T', '〰', t('help.tool_trajectory'), t('help.tool_trajectory_desc')],
+              ['', '∠', t('help.tool_hv_angle'),   t('help.tool_hv_angle_desc')],
+              ['', '🦴', t('help.tool_skeleton'),   t('help.tool_skeleton_desc')],
+              ['', '〰', t('help.tool_trajectory'), t('help.tool_trajectory_desc')],
+              ['', '✨', t('help.tool_auto_cotes'), t('help.tool_auto_cotes_desc')],
             ].map(([key, icon, name, desc]) => (
-              <div key={key} className="flex items-start gap-3 bg-[#1a1a2e] rounded-lg px-3 py-2">
-                <kbd className="shrink-0 w-6 h-6 bg-[#3d3d5c] rounded text-xs font-mono text-slate-300 flex items-center justify-center">{key}</kbd>
+              <div key={name} className="flex items-start gap-3 bg-[#1a1a2e] rounded-lg px-3 py-2">
+                <kbd className={`shrink-0 w-6 h-6 rounded text-xs font-mono text-slate-300 flex items-center justify-center ${key && 'bg-[#3d3d5c]'}`}>{key}</kbd>
                 <span className="text-base w-5 shrink-0 leading-6">{icon}</span>
                 <div>
                   <span className="text-sm font-medium text-slate-200">{name}</span>
@@ -188,7 +190,6 @@ export function HelpModal({ onClose }: Props) {
                 [t('help.shortcut_undo_key'),   t('help.shortcut_undo')],
                 [t('help.shortcut_redo_key'),   t('help.shortcut_redo')],
                 [t('help.shortcut_delete_key'), t('help.shortcut_delete')],
-                [t('help.shortcut_enter_key'),  t('help.shortcut_enter')],
                 [t('help.shortcut_arrows_key'), t('help.shortcut_arrows')],
                 [t('help.shortcut_shift_key'),  t('help.shortcut_shift')],
               ].map(([key, label]) => (
@@ -207,7 +208,6 @@ export function HelpModal({ onClose }: Props) {
                 [t('help.mouse_zoom_key'),         t('help.mouse_zoom')],
                 [t('help.mouse_pinch_key'),        t('help.mouse_pinch')],
                 [t('help.mouse_pan_middle_key'),   t('help.mouse_pan_middle')],
-                [t('help.mouse_pan_space_key'),    t('help.mouse_pan_space')],
                 [t('help.mouse_wheel_key'),        t('help.mouse_wheel')],
                 [t('help.mouse_seekbar_key'),      t('help.mouse_seekbar')],
                 [t('help.mouse_seekbar_drag_key'), t('help.mouse_seekbar_drag')],
@@ -301,7 +301,6 @@ export function HelpModal({ onClose }: Props) {
               <div className="flex flex-col gap-1 text-xs text-slate-400 leading-relaxed">
                 <p>• {t('help.tracking_trajectory_desc1')}</p>
                 <p>• {t('help.tracking_trajectory_desc2')}</p>
-                <p>• {t('help.tracking_trajectory_desc3')}</p>
               </div>
             </div>
           </div>

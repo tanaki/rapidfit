@@ -67,14 +67,12 @@ export interface AnnotationProps {
   tool: Tool;
   color: string;
   strokeWidth: number;
-  filled: boolean;
   onAddElement: (layerId: string, el: AnnotationElement) => void;
-  onEraseAt: (layerId: string, p: { x: number; y: number }, radius: number) => void;
   onUpdateElement: (layerId: string, el: AnnotationElement) => void;
   onDeleteElement: (layerId: string, elementId: string) => void;
   onBeginDrag: () => void;
   onRescaleElements?: (sx: number, sy: number) => void;
-  onAddNamedLayer?: (name: string) => string;
+  onAddNamedLayer?: (name: string, el: AnnotationElement) => string;
   discipline?: Discipline;
   skeletonFacing?: 'left' | 'right';
   seedPrevVideoRect?: { w: number; h: number } | null;
@@ -87,7 +85,6 @@ export interface VideoPaneHandle {
   seekTo: (time: number) => void;
   getTime: () => number;
   getVideoRect: () => { w: number; h: number } | null;
-  isPaused: () => boolean;
   togglePlay: () => void;
   /** Analyse auto des cotes : poses détectées frame par frame (coordonnées world),
    *  null si la source n'est pas une vidéo enregistrée. */
@@ -284,14 +281,11 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
 
     const colorIdx  = trajCounterRef.current++ % FREE_COLORS.length;
     const color     = FREE_COLORS[colorIdx];
-    // {n} → plus petit numéro libre (repart de 1 par session / après suppression)
-    const layerId   = ap.onAddNamedLayer('Trajectoire {n}');
-
-    // Crée tout de suite un élément trajectory vide dans le calque : il sera
-    // rempli (figé) à chaque pause vidéo via bakeTrajectories(). Persistance
-    // et rescale gérés comme n'importe quel élément.
+    // {n} → plus petit numéro libre (repart de 1 par session / après suppression).
+    // L'élément trajectory, vide au départ, est rempli (figé) à chaque pause vidéo
+    // via bakeTrajectories(). Persistance et rescale gérés comme n'importe quel élément.
     const elementId = uid();
-    ap.onAddElement(layerId, { type: 'trajectory', id: elementId, points: [], color });
+    const layerId   = ap.onAddNamedLayer('Trajectoire {n}', { type: 'trajectory', id: elementId, points: [], color });
 
     addFreePoint(natX, natY, layerId, color, elementId);
   }, [zoomState, tracking.mode, startTracking, addFreePoint]);
@@ -532,7 +526,6 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
     },
     getTime()    { return videoRef.current?.currentTime ?? 0; },
     getVideoRect() { const vr = videoRectRef2.current; return vr ? { w: vr.w, h: vr.h } : null; },
-    isPaused()   { return videoRef.current?.paused ?? true; },
     togglePlay() { const v = videoRef.current; if (!v) return; v.paused ? v.play() : v.pause(); },
     scanPoses(onProgress) { return scanPoses(onProgress); },
   }));
@@ -583,11 +576,9 @@ export const VideoPane = forwardRef<VideoPaneHandle, Props>(function VideoPane(
           tool={annotationProps.tool}
           color={annotationProps.color}
           strokeWidth={annotationProps.strokeWidth}
-          filled={annotationProps.filled}
           zoom={zoomState.zoom}
           pan={zoomState.pan}
           onAddElement={handleAddElement}
-          onEraseAt={annotationProps.onEraseAt}
           onUpdateElement={annotationProps.onUpdateElement}
           onDeleteElement={annotationProps.onDeleteElement}
           onBeginDrag={annotationProps.onBeginDrag}

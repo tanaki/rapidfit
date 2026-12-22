@@ -97,7 +97,7 @@ export function useAppSession({
     sessions.loadSessionAssets(sess).then(async ({ captures: loaded, recordings: loadedRecs }) => {
       setCaptures(loaded);
       setRecordings(loadedRecs);
-      await restoreState(sess, loadedRecs);
+      await restoreState(sess, loaded, loadedRecs);
     });
   }, [sessions.isLoading, sessions.activeSession]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -174,27 +174,50 @@ export function useAppSession({
   // Garder la ref à jour pour le handler before-quit (évite les closures périmées)
   useEffect(() => { saveCurrentStateRef.current = saveCurrentState; }, [saveCurrentState]);
 
-  const restoreState = useCallback(async (session: Session, recs: Recording[]) => {
+  const resetLayers = () => {
+    const a = makeDefaultLayer(t('layers.initialA'));
+    const b = makeDefaultLayer(t('layers.initialB'));
+    singleLayers.importLayers([a], a.id);
+    paneLayers1.importLayers([b], b.id);
+    setSavedVideoRectA(null);
+    setSavedVideoRectB(null);
+  };
+
+  const clearMedia = () => {
+    setCaptures([]); setRecordings([]); setActiveRecording(null); setActiveImage(null);
+    if (paneBSource.type !== 'camera') setPaneBSource({ type: 'none' });
+  };
+
+  /** Ouvre une session neuve, vierge : les annotations de la session quittée sont
+   *  enregistrées chez elle puis retirées de l'écran. */
+  const openNewSession = async (client: Client, session: Session) => {
+    // Un dossier devenu illisible ne doit pas empêcher d'ouvrir une nouvelle session.
+    await saveCurrentState().catch(e => console.error('Sauvegarde de la session quittée', e));
+    await sessions.setActiveSession(client, session);
+    resetLayers();
+    clearMedia();
+    setShowNewSession(false);
+  };
+
+  const closeDeletedSession = () => {
+    resetLayers();
+    clearMedia();
+    setIsLiveMode(false); setPaneBSource({ type: 'none' });
+    setShowNewSession(true);
+  };
+
+  const restoreState = useCallback(async (session: Session, caps: Capture[], recs: Recording[]) => {
     const state = await sessions.loadSessionState(session.folderPath);
 
     // Restaurer le mode split en premier pour que la pane B soit montée
     // avant qu'on tente d'y restaurer source / trajectoires.
     setSplitMode(state?.splitMode ?? false);
 
-    if (state?.paneA.layers.length) {
-      singleLayers.importLayers(state.paneA.layers, state.paneA.activeLayerId);
-    } else {
-      const l = makeDefaultLayer(t('layers.initialA'));
-      singleLayers.importLayers([l], l.id);
-    }
+    resetLayers();
+    if (state?.paneA.layers.length) singleLayers.importLayers(state.paneA.layers, state.paneA.activeLayerId);
     setSavedVideoRectA(state?.paneA.videoRect ?? null);
 
-    if (state?.paneB.layers.length) {
-      paneLayers1.importLayers(state.paneB.layers, state.paneB.activeLayerId);
-    } else {
-      const l = makeDefaultLayer(t('layers.initialB'));
-      paneLayers1.importLayers([l], l.id);
-    }
+    if (state?.paneB.layers.length) paneLayers1.importLayers(state.paneB.layers, state.paneB.activeLayerId);
     setSavedVideoRectB(state?.paneB.videoRect ?? null);
 
     const srcA = state?.paneA.source ?? { type: 'none' };
@@ -213,7 +236,8 @@ export function useAppSession({
         setTimeout(() => setRestoreSeekA(undefined), 3000);
       }
     } else {
-      setIsLiveMode(false); setActiveRecording(null); setActiveImage(null);
+      const imgA = srcA.type === 'image' ? caps.find(c => c.id === srcA.captureId) ?? null : null;
+      setIsLiveMode(false); setActiveRecording(null); setActiveImage(imgA);
     }
 
     const srcB = state?.paneB.source ?? { type: 'none' };
@@ -231,7 +255,8 @@ export function useAppSession({
         setPaneBSource({ type: 'none' });
       }
     } else {
-      setPaneBSource({ type: 'none' });
+      const imgB = srcB.type === 'image' ? caps.find(c => c.id === srcB.captureId) : undefined;
+      setPaneBSource(imgB ? { type: 'image', capture: imgB } : { type: 'none' });
     }
 
     setCaptureLabels(state?.mediaLabels?.captures ?? {});
@@ -248,48 +273,36 @@ export function useAppSession({
     const { captures: loaded, recordings: loadedRecs } = await sessions.loadSessionAssets(session);
     setCaptures(loaded);
     setRecordings(loadedRecs);
-    await restoreState(session, loadedRecs);
+    await restoreState(session, loaded, loadedRecs);
   }, [saveCurrentState, sessions, restoreState, setCaptures, setRecordings]);
 
-  const handleCreateClientAndSession = useCallback(async (
+  const handleCreateClientAndSession = async (
     clientData: Pick<Client, 'nom' | 'prenom' | 'email' | 'phone' | 'birthDate'>,
     sessionData: { discipline: Discipline; bikeFitDate: string; notes?: string },
   ) => {
     const client = await sessions.createClient(clientData);
     const session = await sessions.createSession(client.id, sessionData);
-    await sessions.setActiveSession(client, session);
-    setCaptures([]); setRecordings([]); setActiveRecording(null);
-    setShowNewSession(false);
-  }, [sessions, setCaptures, setRecordings, setActiveRecording]);
+    await openNewSession(client, session);
+  };
 
-  const handleCreateSessionForClient = useCallback(async (
+  const handleCreateSessionForClient = async (
     clientId: string,
     sessionData: { discipline: Discipline; bikeFitDate: string; notes?: string },
   ) => {
     const client = sessions.clients.find(c => c.id === clientId)!;
     const session = await sessions.createSession(clientId, sessionData);
-    await sessions.setActiveSession(client, session);
-    setCaptures([]); setRecordings([]); setActiveRecording(null);
-    setShowNewSession(false);
-  }, [sessions, setCaptures, setRecordings, setActiveRecording]);
+    await openNewSession(client, session);
+  };
 
-  const handleDeleteSession = useCallback(async (session: Session) => {
+  const handleDeleteSession = async (session: Session) => {
     const wasActive = await sessions.deleteSession(session);
-    if (wasActive) {
-      setCaptures([]); setRecordings([]); setActiveRecording(null);
-      setIsLiveMode(false); setPaneBSource({ type: 'none' });
-      setShowNewSession(true);
-    }
-  }, [sessions, setCaptures, setRecordings, setActiveRecording, setIsLiveMode, setPaneBSource]);
+    if (wasActive) closeDeletedSession();
+  };
 
-  const handleDeleteClient = useCallback(async (client: Client) => {
+  const handleDeleteClient = async (client: Client) => {
     const wasActive = await sessions.deleteClient(client);
-    if (wasActive) {
-      setCaptures([]); setRecordings([]); setActiveRecording(null);
-      setIsLiveMode(false); setPaneBSource({ type: 'none' });
-      setShowNewSession(true);
-    }
-  }, [sessions, setCaptures, setRecordings, setActiveRecording, setIsLiveMode, setPaneBSource]);
+    if (wasActive) closeDeletedSession();
+  };
 
   const handleReportSave = useCallback(async (data: ReportData) => {
     reportDataRef.current = data;

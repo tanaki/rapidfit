@@ -18,10 +18,7 @@ interface Props {
   // Session selector
   sessionProps: SessionSelectorProps;
 
-  // Active context
   splitMode: boolean;
-  activePaneIndex: 0 | 1;
-  activeLayerName: string;
 
   // Camera
   isLiveMode: boolean;
@@ -46,7 +43,7 @@ interface Props {
 
 export function AppHeader({
   sessionProps,
-  splitMode, activePaneIndex, activeLayerName,
+  splitMode,
   isLiveMode, cameraIsActive, cameraError,
   showGuide, onToggleGuide,
   showGrid, onToggleGrid,
@@ -57,21 +54,12 @@ export function AppHeader({
 
   return (
     <header className="flex items-center justify-between px-4 py-2 bg-[#13131f] border-b border-[#22223b] shrink-0 h-11">
-      {/* ── Left: logo + session + layer ── */}
+      {/* ── Left: logo + session ── */}
       <div className="flex items-center gap-2">
         <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="RapidFit" className="h-6 w-6" />
         <span className="text-sm font-bold tracking-wide text-white">RapidFit</span>
         <div className="w-px h-4 bg-[#3d3d5c] mx-1" />
         <SessionSelector {...sessionProps} />
-        <div className="w-px h-4 bg-[#3d3d5c] mx-1" />
-        <span className="text-xs text-slate-400 bg-[#22223b] px-2 py-0.5 rounded-md border border-[#3d3d5c]">
-          {splitMode && (
-            <span className="text-indigo-400 font-medium mr-1">
-              {t('header.panel')} {activePaneIndex === 0 ? 'A' : 'B'} —
-            </span>
-          )}
-          {t('header.layer')} : <span className="text-slate-200 font-medium">{activeLayerName}</span>
-        </span>
       </div>
 
       {/* ── Centre: camera error ── */}

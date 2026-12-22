@@ -35,10 +35,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // ── File server ─────────────────────────────────────────────────────────────
   getFileServerPort: () => ipcRenderer.invoke('get-file-server-port'),
 
-  // ── Camera ─────────────────────────────────────────────────────────────────
-  cameraRequestAccess: () => ipcRenderer.invoke('camera:request-access'),
-  cameraGetStatus: () => ipcRenderer.invoke('camera:get-status'),
-
   // ── Sessions ────────────────────────────────────────────────────────────────
   sessionsList: () =>
     ipcRenderer.invoke('sessions:list'),

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTracking, FREE_COLORS } from '../hooks/useTracking';
+import { useLayers } from '../hooks/useLayers';
 import { segmentColor } from '../components/TrajectoryCanvas';
 
 // ── Tests segmentColor ────────────────────────────────────────────────────────
@@ -145,6 +146,18 @@ describe('useTracking', () => {
     });
   });
 
+  it('relancer ou arreter le suivi ne laisse aucun ecouteur play', () => {
+    const video = document.createElement('video');
+    const add = vi.spyOn(video, 'addEventListener');
+    const remove = vi.spyOn(video, 'removeEventListener');
+    const { result } = renderHook(() => useTracking({ videoRef: { current: video }, onUpdateSkeleton: vi.fn() }));
+    act(() => { result.current.startTracking([], 'trajectory'); });
+    act(() => { result.current.startTracking([]); });
+    expect(remove).toHaveBeenCalledTimes(1);
+    act(() => { result.current.stopTracking(); });
+    expect(remove.mock.calls).toEqual(add.mock.calls);
+  });
+
   it('startTracking reinitialise historique de trajectoire', () => {
     const { result } = renderHook(() =>
       useTracking({ videoRef: makeVideoRef(), onUpdateSkeleton: vi.fn() }),
@@ -217,5 +230,16 @@ describe('useTracking', () => {
     const entry = result.current.trajectoryHistoryRef.current.get('layer-lost');
     expect(entry!.points).toHaveLength(0);
     expect(entry!.totalAdded).toBe(0);
+  });
+});
+
+describe('calque de trajectoire', () => {
+  it('un seul calque créé, et le tracé figé à la pause y est enregistré', () => {
+    const { result } = renderHook(() => useLayers('Calque 1'));
+    let id = '';
+    act(() => { id = result.current.addNamedLayer('Trajectoire {n}', { type: 'trajectory', id: 'el', points: [], color: '#fff' }); });
+    act(() => { result.current.updateElement(id, { type: 'trajectory', id: 'el', points: [{ x: 1, y: 2 }, { x: 3, y: 4 }], color: '#fff' }); });
+    expect(result.current.layers).toHaveLength(2);
+    expect(result.current.layers.find(l => l.id === id)?.elements).toMatchObject([{ points: [{ x: 1, y: 2 }, { x: 3, y: 4 }] }]);
   });
 });

@@ -98,27 +98,6 @@ export function getStatus(value: number, range: ReferenceRange): AngleStatus {
   return 'error';
 }
 
-/** For a given row key, returns the measured angle element closest to the range centre + its status */
-export function findBestAngleForRow(
-  rowKey: string,
-  discipline: Discipline,
-  angles: { id: string; angle: number; color: string }[],
-): { id: string; angle: number; color: string; status: AngleStatus } | null {
-  const row = REFERENCE_ROWS.find(r => r.key === rowKey);
-  if (!row) return null;
-  const range = getRange(row, discipline);
-  if (!range) return null;
-  const centre = (range.min + range.max) / 2;
-  let best: { id: string; angle: number; color: string; dist: number } | null = null;
-  for (const el of angles) {
-    const dist = Math.abs(el.angle - centre);
-    if (!best || dist < best.dist) best = { ...el, dist };
-  }
-  if (!best) return null;
-  return { id: best.id, angle: best.angle, color: best.color, status: getStatus(best.angle, range) };
-}
-
-
 export function formatRange(range: ReferenceRange): string {
   if (range.approx && range.max - range.min <= 10) {
     return `~${Math.round((range.min + range.max) / 2)}°`;
